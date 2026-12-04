@@ -166,16 +166,16 @@ a { color: inherit; }
 .menu-toggle { display: none; }
 
 .hero {
+  position: relative;
+  isolation: isolate;
   border-bottom: 1px solid var(--rule);
   background: #0c2533;
 }
 
 .hero-layout {
-  position: relative;
   display: grid;
   min-height: clamp(20rem, 32vw, 28rem);
   align-items: center;
-  isolation: isolate;
 }
 
 /* The guide supplies a flattened mockup. Display only the artwork regions. */
@@ -187,11 +187,11 @@ a { color: inherit; }
 
 .hero-art {
   position: absolute;
-  inset: 0 0 0 44%;
+  inset: 0;
   z-index: -1;
-  background-size: 318% 447%;
+  background-size: 178% 447%;
   background-position: 100% 6.3%;
-  mask-image: linear-gradient(to right, transparent, #000 25%);
+  mask-image: linear-gradient(to right, transparent 40%, #000 58%);
 }
 
 .hero-copy { padding: clamp(1.75rem, 5vw, 4.25rem) 0; }
@@ -356,7 +356,11 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   .primary-nav a { padding: .65rem .75rem; }
   .primary-nav .outline-button { justify-content: start; }
   .hero-layout { min-height: 19rem; }
-  .hero-art { inset-inline-start: 34%; opacity: .63; }
+  .hero-art {
+    background-size: 210% 447%;
+    mask-image: linear-gradient(to right, transparent 30%, #000 53%);
+    opacity: .63;
+  }
   .hero-break { display: none; }
   .hero p { max-width: 27ch; }
   .scenario-grid { grid-template-columns: minmax(0, 1fr); }
