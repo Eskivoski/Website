@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
+  <title>Eskivoski Games | Historical Strategy</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="site.js"></script>
+  <script type="module" src="cookie-preferences.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="page-width header-layout">
+      <a class="brand" href="index.html" aria-label="Eskivoski Games home">
+        <span class="compass" aria-hidden="true">
+          <span class="compass-north">N</span><span class="compass-south">S</span>
+          <span class="compass-east">E</span><span class="compass-west">W</span>
+          <span class="compass-needle"></span>
+        </span>
+        <span class="wordmark">Eskivoski Games</span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="#scenarios-title">Scenarios</a>
+        <a href="#pack-title">Access Pack</a>
+        <a href="#player-access">Sign In</a>
+        <a class="outline-button" href="#player-access">Create Profile</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section class="hero" aria-labelledby="home-title">
+      <div class="page-width hero-layout">
+        <div class="hero-art artwork" aria-hidden="true"></div>
+        <div class="hero-copy">
+          <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
+          <a class="button hero-button" href="#scenarios-title">Explore the Demos</a>
+          <p>A player profile is required to play, including demos.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="page-width main-layout">
+      <section aria-labelledby="scenarios-title">
+        <div class="section-title">
+          <h2 id="scenarios-title">Scenarios</h2>
+        </div>
+        <div class="scenario-grid" id="scenario-grid"></div>
+        <noscript><p>Enable JavaScript to view the scenario catalog.</p></noscript>
+      </section>
+
+      <section class="pack" aria-labelledby="pack-title">
+        <div class="pack-art artwork" aria-hidden="true"></div>
+        <div class="pack-copy">
+          <h2 id="pack-title">The Access Pack</h2>
+          <p>All included scenarios in one pack.</p>
+          <p>Renew before your access expires or reactivate through your player profile.</p>
+        </div>
+        <a class="button pack-button" href="policies.html#purchase-terms">View the Pack</a>
+      </section>
+
+      <section class="preview-notice" id="player-access" aria-labelledby="player-access-title">
+        <h2 id="player-access-title">Player Access</h2>
+        <p>Accounts, demo access and PayPal checkout are planned. This preview lets you explore the catalog and read the terms.</p>
+      </section>
+
+      <section class="cookie-preferences" aria-labelledby="cookies-title" data-cookie-notice>
+        <div>
+          <h2 id="cookies-title">Cookie Preferences</h2>
+          <p>Optional cookies and third-party tracking are off in this preview.</p>
+        </div>
+        <div class="cookie-actions">
+          <button type="button" class="outline-button" data-keep-essential hidden>Keep Essential Only</button>
+          <a class="outline-button" href="policies.html#cookie-settings">Configure</a>
+        </div>
+      </section>
+      <p class="preference-status" data-cookie-status role="status" tabindex="-1"></p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <nav class="page-width footer-nav" aria-label="Policies and preferences">
+      <a href="policies.html#legal-notice">Legal Notice</a>
+      <a href="policies.html#privacy">Privacy</a>
+      <a href="policies.html#cookie-policy">Cookie Policy</a>
+      <a href="policies.html#purchase-terms">Purchase and Renewal Terms</a>
+      <a href="policies.html#cookie-settings">Cookie Settings</a>
+    </nav>
+  </footer>
+
+  <template id="scenario-card">
+    <article class="scenario-card">
+      <div class="scenario-art artwork" aria-hidden="true"></div>
+      <div class="scenario-copy">
+        <h3></h3>
+        <div class="scenario-actions">
+          <a class="button" href="#player-access">Try Demo</a>
+          <a class="button" data-scenario-link>View Scenario</a>
+        </div>
+        <p class="scenario-details" hidden></p>
+      </div>
+    </article>
+  </template>
+</body>
+</html>
