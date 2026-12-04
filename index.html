@@ -38,7 +38,7 @@
         <div class="hero-copy">
           <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
           <a class="button hero-button" href="#scenarios-title">Explore the Demos</a>
-          <p>A player profile is required to play, including demos.</p>
+          <p>Midway is available to play now. Player profiles and other demos are planned.</p>
         </div>
       </div>
     </section>
@@ -64,7 +64,7 @@
 
       <section class="preview-notice" id="player-access" aria-labelledby="player-access-title">
         <h2 id="player-access-title">Player Access</h2>
-        <p>Accounts, demo access and PayPal checkout are planned. This preview lets you explore the catalog and read the terms.</p>
+        <p>Player accounts and PayPal checkout are planned. You can play the Midway demo without an account.</p>
       </section>
 
       <section class="cookie-preferences" aria-labelledby="cookies-title" data-cookie-notice>
@@ -80,6 +80,15 @@
       <p class="preference-status" data-cookie-status role="status" tabindex="-1"></p>
     </div>
   </main>
+
+  <section class="demo-view" id="midway-demo" role="main" aria-labelledby="demo-title" hidden>
+    <div class="page-width demo-toolbar">
+      <h2 id="demo-title" tabindex="-1">Midway Demo</h2>
+      <a class="outline-button" href="#scenarios-title">Back to Scenarios</a>
+    </div>
+    <!-- Change data-demo-src to wherever this site serves the playable build. -->
+    <iframe title="Midway playable demo" data-demo-frame data-demo-src="/proyectos/midway/"></iframe>
+  </section>
 
   <footer class="site-footer">
     <nav class="page-width footer-nav" aria-label="Policies and preferences">

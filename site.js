@@ -9,6 +9,7 @@ if (catalog && cardTemplate) {
     const art = card.querySelector(".scenario-art");
     const summary = card.querySelector(".scenario-details");
     const detailsLink = card.querySelector("[data-scenario-link]");
+    if (scenario.demoId) card.querySelector(".scenario-actions a").href = `#${scenario.demoId}`;
 
     card.querySelector("h3").textContent = scenario.title;
     if (scenario.art) art.dataset.art = scenario.art;
@@ -64,3 +65,37 @@ document.querySelector(".site-header").addEventListener("keydown", event => {
 });
 
 matchMedia("(max-width: 760px)").addEventListener("change", () => setMenuOpen(false));
+
+const demoView = document.querySelector("#midway-demo");
+if (demoView) {
+  const homepage = document.querySelector("main");
+  const frame = demoView.querySelector("[data-demo-frame]");
+  const title = demoView.querySelector("h2");
+  const skipLink = document.querySelector(".skip-link");
+  skipLink.addEventListener("click", event => {
+    if (demoView.hidden) return;
+    event.preventDefault();
+    title.focus();
+  });
+
+  function showCurrentView() {
+    const showDemo = location.hash === "#midway-demo";
+    if (showDemo === !demoView.hidden) return;
+    homepage.hidden = showDemo;
+    demoView.hidden = !showDemo;
+    skipLink.href = showDemo ? "#demo-title" : "#main-content";
+    if (showDemo) {
+      if (!frame.hasAttribute("src")) frame.src = frame.dataset.demoSrc || "/proyectos/midway/";
+      title.focus();
+    } else {
+      const destination = document.getElementById(location.hash.slice(1)) || homepage;
+      destination.setAttribute("tabindex", "-1");
+      destination.focus({ preventScroll: true });
+      if (destination !== homepage) destination.scrollIntoView();
+    }
+  }
+
+  // Keep the game loaded while the player browses the catalog.
+  addEventListener("hashchange", showCurrentView);
+  showCurrentView();
+}
