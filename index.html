@@ -7,12 +7,13 @@
   <title>Eskivoski Games | Historical Strategy</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="site.js"></script>
+  <script type="module" src="cookie-preferences.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
     <div class="page-width header-layout">
-      <a class="brand" href="#" aria-label="Eskivoski Games home">
+      <a class="brand" href="index.html" aria-label="Eskivoski Games home">
         <span class="compass" aria-hidden="true">
           <span class="compass-north">N</span><span class="compass-south">S</span>
           <span class="compass-east">E</span><span class="compass-west">W</span>
@@ -22,10 +23,10 @@
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
-        <a href="#">Scenarios</a>
-        <a href="#">Access Pack</a>
-        <a href="#">Sign In</a>
-        <a class="outline-button" href="#">Create Profile</a>
+        <a href="#scenarios-title">Scenarios</a>
+        <a href="#pack-title">Access Pack</a>
+        <a href="#player-access">Sign In</a>
+        <a class="outline-button" href="#player-access">Create Profile</a>
       </nav>
     </div>
   </header>
@@ -36,7 +37,7 @@
         <div class="hero-art artwork" aria-hidden="true"></div>
         <div class="hero-copy">
           <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
-          <a class="button hero-button" href="#">Explore the Demos</a>
+          <a class="button hero-button" href="#scenarios-title">Explore the Demos</a>
           <p>A player profile is required to play, including demos.</p>
         </div>
       </div>
@@ -58,27 +59,35 @@
           <p>All included scenarios in one pack.</p>
           <p>Renew before your access expires or reactivate through your player profile.</p>
         </div>
-        <a class="button pack-button" href="#">View the Pack</a>
+        <a class="button pack-button" href="policies.html#purchase-terms">View the Pack</a>
       </section>
 
-      <section class="cookie-preferences" aria-labelledby="cookies-title">
-        <h2 id="cookies-title">Cookie Preferences</h2>
+      <section class="preview-notice" id="player-access" aria-labelledby="player-access-title">
+        <h2 id="player-access-title">Player Access</h2>
+        <p>Accounts, demo access and PayPal checkout are planned. This preview lets you explore the catalog and read the terms.</p>
+      </section>
+
+      <section class="cookie-preferences" aria-labelledby="cookies-title" data-cookie-notice>
+        <div>
+          <h2 id="cookies-title">Cookie Preferences</h2>
+          <p>Optional cookies and third-party tracking are off in this preview.</p>
+        </div>
         <div class="cookie-actions">
-          <a class="button" href="#">Accept</a>
-          <a class="outline-button" href="#">Reject</a>
-          <a class="outline-button" href="#">Configure</a>
+          <button type="button" class="outline-button" data-keep-essential hidden>Keep Essential Only</button>
+          <a class="outline-button" href="policies.html#cookie-settings">Configure</a>
         </div>
       </section>
+      <p class="preference-status" data-cookie-status role="status" tabindex="-1"></p>
     </div>
   </main>
 
   <footer class="site-footer">
     <nav class="page-width footer-nav" aria-label="Policies and preferences">
-      <a href="#">Legal Notice</a>
-      <a href="#">Privacy</a>
-      <a href="#">Cookie Policy</a>
-      <a href="#">Purchase and Renewal Terms</a>
-      <a href="#">Cookie Settings</a>
+      <a href="policies.html#legal-notice">Legal Notice</a>
+      <a href="policies.html#privacy">Privacy</a>
+      <a href="policies.html#cookie-policy">Cookie Policy</a>
+      <a href="policies.html#purchase-terms">Purchase and Renewal Terms</a>
+      <a href="policies.html#cookie-settings">Cookie Settings</a>
     </nav>
   </footer>
 
@@ -88,9 +97,10 @@
       <div class="scenario-copy">
         <h3></h3>
         <div class="scenario-actions">
-          <a class="button" href="#">Try Demo</a>
-          <a class="button" href="#">View Scenario</a>
+          <a class="button" href="#player-access">Try Demo</a>
+          <a class="button" data-scenario-link>View Scenario</a>
         </div>
+        <p class="scenario-details" hidden></p>
       </div>
     </article>
   </template>
