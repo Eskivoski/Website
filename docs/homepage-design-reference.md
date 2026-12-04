@@ -42,3 +42,8 @@ The hex values are sampled from the original PNG. The artwork contains texture a
 ## Player access
 
 Visitors can browse the catalog and scenario pages before signing in. **Try Demo** launches the selected demo after sign-in or profile creation. Keep the chosen scenario through that flow. A full scenario page offers **Play** when pack access is active, **Get the Pack** before first purchase, or **Reactivate Access** after expiry. Signed-out players are offered sign-in or profile creation first.
+
+
+## Standalone image assets
+
+Individual high-resolution PNG illustrations for the hero, four scenario cards, and access-pack panel are in [assets/artwork](../assets/artwork/README.md). These were generated as separate assets to match the visual direction of the homepage concept. They are not layers extracted from the flattened mockup, and the map imagery is illustrative rather than historically verified. Use them as separate image elements in the responsive page layout.
