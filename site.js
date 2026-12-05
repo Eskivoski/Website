@@ -1,4 +1,4 @@
-import { scenarios } from "./scenarios.js?v=6";
+import { scenarios } from "./scenarios.js?v=7";
 
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
@@ -12,12 +12,17 @@ if (catalog && cardTemplate) {
     if (scenario.demoId) card.querySelector(".scenario-actions a").href = `#${scenario.demoId}`;
 
     card.querySelector("h3").textContent = scenario.title;
-    if (scenario.artwork) {
+    if (scenario.cardArtwork) {
+      const artwork = `assets/artwork/cards/${scenario.cardArtwork}`;
       const image = document.createElement("img");
-      image.src = scenario.artwork;
       image.alt = "";
       image.loading = "lazy";
       image.decoding = "async";
+      image.width = 443;
+      image.height = 246;
+      image.sizes = "auto, (max-width: 760px) 50vw, (max-width: 1264px) 26vw, 320px";
+      image.srcset = `${artwork}-443.png 443w, ${artwork}-886.png 886w`;
+      image.src = `${artwork}-443.png`;
       art.replaceChildren(image);
     }
     summary.id = `scenario-details-${index + 1}`;
