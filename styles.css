@@ -172,15 +172,13 @@ a { color: inherit; }
 .menu-toggle { display: none; }
 
 .hero {
-  position: relative;
-  isolation: isolate;
   border-bottom: 1px solid var(--rule);
-  background: #0c2533;
+  background: #081b27 url("assets/artwork/homepage-hero-pacific.png") no-repeat right top / cover;
 }
 
 .hero-layout {
   display: grid;
-  min-height: clamp(17rem, 24.77vw, 30rem);
+  min-height: clamp(17rem, 39.99vw, 36rem);
   align-items: center;
 }
 
@@ -191,24 +189,10 @@ a { color: inherit; }
   background-repeat: no-repeat;
 }
 
-.hero-art {
-  --map-reveal: linear-gradient(to right, transparent 46%, #000 55%);
-  --compass-reveal: linear-gradient(to right, transparent 27%, #000 33%);
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  aspect-ratio: 1199 / 297;
-  max-height: 100%;
-  background-image: url("assets/homepage-mockup.png");
-  background-size: 100% auto;
-  background-position: right 6.3%;
-  /* Include the drawing compass above the lettering baked into the mockup. */
-  mask-image: var(--map-reveal), var(--compass-reveal),
-    linear-gradient(to bottom, #000 18%, transparent 21%);
-  mask-composite: add, intersect;
+.hero-copy {
+  padding: clamp(1.5rem, 3.2vw, 3rem) 0;
+  text-shadow: 0 2px 5px #081b27, 0 0 12px #081b27;
 }
-
-.hero-copy { padding: clamp(1.5rem, 3.2vw, 3rem) 0; }
 .hero h1 {
   max-width: 16ch;
   color: var(--ivory);
@@ -401,15 +385,8 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   }
   .primary-nav a { padding: .65rem .75rem; }
   .primary-nav .outline-button { justify-content: start; }
-  .hero-layout { min-height: 0; }
-  .hero-art {
-    --map-reveal: linear-gradient(to right, transparent 24%, #000 35%);
-    --compass-reveal: linear-gradient(to right, transparent, #000 6%);
-    position: relative;
-    aspect-ratio: 859 / 297;
-    background-size: 139.58% auto;
-  }
-  .hero { display: flex; flex-direction: column-reverse; }
+  .hero { background-position: 40% top; }
+  .hero-layout { min-height: 19rem; }
   .hero h1 { max-width: 20ch; }
   .hero-break { display: none; }
   .hero p { max-width: 27ch; }
