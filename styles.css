@@ -167,15 +167,13 @@ a { color: inherit; }
 .menu-toggle { display: none; }
 
 .hero {
-  position: relative;
-  isolation: isolate;
   border-bottom: 1px solid var(--rule);
-  background: #0c2533;
+  background: #081b27 url("assets/artwork/homepage-hero-pacific.png") no-repeat right top / cover;
 }
 
 .hero-layout {
   display: grid;
-  min-height: clamp(20rem, 32vw, 28rem);
+  min-height: clamp(17rem, 39.99vw, 36rem);
   align-items: center;
 }
 
@@ -186,16 +184,11 @@ a { color: inherit; }
   background-repeat: no-repeat;
 }
 
-.hero-art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-size: 178% 447%;
-  background-position: 100% 6.3%;
-  mask-image: linear-gradient(to right, transparent 40%, #000 58%);
+.hero-copy {
+  padding: clamp(1.5rem, 3.2vw, 3rem) 0;
+  text-shadow: 0 2px 5px #081b27, 0 0 12px #081b27;
 }
 
-.hero-copy { padding: clamp(1.75rem, 5vw, 4.25rem) 0; }
 .hero h1 {
   max-width: 16ch;
   color: var(--ivory);
@@ -361,12 +354,9 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   }
   .primary-nav a { padding: .65rem .75rem; }
   .primary-nav .outline-button { justify-content: start; }
+  .hero { background-position: 40% top; }
   .hero-layout { min-height: 19rem; }
-  .hero-art {
-    background-size: 210% 447%;
-    mask-image: linear-gradient(to right, transparent 30%, #000 53%);
-    opacity: .63;
-  }
+  .hero h1 { max-width: 20ch; }
   .hero-break { display: none; }
   .hero p { max-width: 27ch; }
   .scenario-grid { grid-template-columns: minmax(0, 1fr); }
