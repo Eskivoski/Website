@@ -12,7 +12,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Narrow the window to try the mobile menu and single-column catalog. The header and footer stay visible as the page scrolls. The preview links to the policies and scenario summaries. Account and demo buttons lead to a notice while those features are unavailable.
 
-Add entries to [scenarios.js](scenarios.js) to extend the catalog. Each record provides a `title` and can use `artwork` to point to a separate image. The original mockup supplies the artwork for the initial four cards.
+Add entries to [scenarios.js](scenarios.js) to extend the catalog. Standalone high-resolution image assets for the hero, four scenario cards, and access-pack panel are available in [assets/artwork](assets/artwork/README.md). These are separate illustrative assets generated to match the design mockup. The page layout should place them as independent image elements, with the text and controls rendered as live HTML.
 
 ## Policies and preferences
 
@@ -25,5 +25,6 @@ The preview stores an essential-only preference locally. Before adding optional 
 - [Design reference](docs/homepage-design-reference.md) — typography, sampled web colors, approximate Pantone references, layout, and player access.
 - [Original mockup (PNG, 1199 × 1312)](assets/homepage-mockup.png) — full-quality reference.
 - [Mockup preview (WebP)](assets/homepage-mockup.webp) — lighter preview of the same design.
+- [Standalone artwork files](assets/artwork/README.md) — six independent PNG illustrations for page layout work.
 
 [![Eskivoski Games homepage mockup showing the scenario catalog, access pack, and cookie preferences](assets/homepage-mockup.webp)](assets/homepage-mockup.png)
