@@ -149,6 +149,7 @@ a { color: inherit; }
   border: 1px solid rgba(81, 33, 2, .35);
   background: linear-gradient(var(--copper-top), var(--copper));
   color: #fff;
+  text-shadow: 0 2px 5px #081b27, 0 0 12px #081b27;
   font: 700 1rem/1.35 var(--display-font);
 }
 
@@ -213,13 +214,18 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   color: var(--ink);
 }
 
-.scenario-art { min-height: 10rem; background-image: none; }
-.scenario-art[data-art] { background-image: url("assets/homepage-mockup.webp"); }
-.scenario-art[data-art="midway"] { background-size: 350% 810%; background-position: 3.5% 38.3%; }
-.scenario-art[data-art="desert"] { background-size: 350% 810%; background-position: 71.4% 38.3%; }
-.scenario-art[data-art="britain"] { background-size: 350% 767%; background-position: 3.5% 57.4%; }
-.scenario-art[data-art="ardennes"] { background-size: 350% 767%; background-position: 71.5% 57.4%; }
-.scenario-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scenario-art {
+  position: relative;
+  min-height: 10rem;
+  background: var(--deep-teal);
+}
+.scenario-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .scenario-copy { display: grid; align-content: space-between; gap: .85rem; padding: 1rem; }
 .scenario-copy h3 { font-size: clamp(1.18rem, 2.45vw, 1.8rem); overflow-wrap: anywhere; }
