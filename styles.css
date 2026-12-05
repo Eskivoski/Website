@@ -182,13 +182,6 @@ a { color: inherit; }
   align-items: center;
 }
 
-/* The guide supplies a flattened mockup. Display only the artwork regions. */
-.artwork {
-  background-color: var(--deep-teal);
-  background-image: url("assets/homepage-mockup.webp");
-  background-repeat: no-repeat;
-}
-
 .hero-copy {
   padding: clamp(1.5rem, 3.2vw, 3rem) 0;
   text-shadow: 0 2px 5px #081b27, 0 0 12px #081b27;
@@ -218,13 +211,18 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   color: var(--ink);
 }
 
-.scenario-art { min-height: 10rem; background-image: none; }
-.scenario-art[data-art] { background-image: url("assets/homepage-mockup.webp"); }
-.scenario-art[data-art="midway"] { background-size: 350% 810%; background-position: 3.5% 38.3%; }
-.scenario-art[data-art="desert"] { background-size: 350% 810%; background-position: 71.4% 38.3%; }
-.scenario-art[data-art="britain"] { background-size: 350% 767%; background-position: 3.5% 57.4%; }
-.scenario-art[data-art="ardennes"] { background-size: 350% 767%; background-position: 71.5% 57.4%; }
-.scenario-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scenario-art {
+  position: relative;
+  min-height: 10rem;
+  background: var(--deep-teal);
+}
+.scenario-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 
 .scenario-copy { display: grid; align-content: space-between; gap: .85rem; padding: 1rem; }
 .scenario-copy h3 { font-size: clamp(1.18rem, 2.45vw, 1.8rem); overflow-wrap: anywhere; }
@@ -244,11 +242,10 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 }
 
 .pack-art {
-  align-self: center;
-  aspect-ratio: 330 / 212;
-  background-size: 363.33% 618.87%;
-  background-position: 2.3% 81.7%;
-  mask-image: linear-gradient(to right, #000 47%, transparent 100%);
+  display: block;
+  width: 100%;
+  height: auto;
+  mask-image: linear-gradient(to right, #000 65%, transparent 97%);
 }
 .pack-copy { padding: 1rem 0; }
 .pack-copy h2 { margin-bottom: .4rem; }
@@ -397,7 +394,8 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   .pack { grid-template-columns: minmax(0, 1fr); gap: .85rem; padding: 0 0 .95rem; }
   .pack-art {
     width: min(100%, 28rem);
-    mask-image: linear-gradient(to bottom, #000 66%, transparent);
+    justify-self: center;
+    mask-image: linear-gradient(to bottom, #000 77%, transparent);
   }
   .pack-copy { padding: 0 .95rem; }
   .pack-button { margin-inline: .95rem; }

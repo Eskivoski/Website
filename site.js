@@ -1,4 +1,4 @@
-import { scenarios } from "./scenarios.js";
+import { scenarios } from "./scenarios.js?v=6";
 
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
@@ -12,12 +12,12 @@ if (catalog && cardTemplate) {
     if (scenario.demoId) card.querySelector(".scenario-actions a").href = `#${scenario.demoId}`;
 
     card.querySelector("h3").textContent = scenario.title;
-    if (scenario.art) art.dataset.art = scenario.art;
     if (scenario.artwork) {
       const image = document.createElement("img");
       image.src = scenario.artwork;
       image.alt = "";
       image.loading = "lazy";
+      image.decoding = "async";
       art.replaceChildren(image);
     }
     summary.id = `scenario-details-${index + 1}`;
