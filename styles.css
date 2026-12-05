@@ -18,6 +18,7 @@
   --deep-teal: #173849;
   --ivory: #f6e7d0;
   --light-text: #fff8eb;
+  --light-text-shadow: 0 2px 5px #081b27, 0 0 12px #081b27;
   --copper: #a35109;
   --copper-top: #ad5b13;
   --rule: rgba(246, 231, 208, .5);
@@ -155,6 +156,7 @@ a { color: inherit; }
   border: 1px solid rgba(81, 33, 2, .35);
   background: linear-gradient(var(--copper-top), var(--copper));
   color: #fff;
+  text-shadow: var(--light-text-shadow);
   font: 700 1rem/1.35 var(--display-font);
 }
 
@@ -184,7 +186,7 @@ a { color: inherit; }
 
 .hero-copy {
   padding: clamp(1.5rem, 3.2vw, 3rem) 0;
-  text-shadow: 0 2px 5px #081b27, 0 0 12px #081b27;
+  text-shadow: var(--light-text-shadow);
 }
 .hero h1 {
   max-width: 16ch;
