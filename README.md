@@ -10,7 +10,7 @@ Serve this checkout with any static HTTP server. The homepage does not require a
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Narrow the window to try the mobile menu and single-column catalog. The header and footer stay visible as the page scrolls. The preview links to the policies and scenario summaries. Account and demo buttons lead to a notice while those features are unavailable.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Narrow the window to try the mobile menu and single-column catalog. The header and footer stay visible as the page scrolls. The preview links to the policies, scenario summaries and the current [Midway demo](https://midway.infotec.cc/demo). Account buttons and demos that have yet to launch lead to the player access notice.
 
 Add entries to [scenarios.js](scenarios.js) to extend the catalog. Standalone high-resolution image assets for the hero, four scenario cards, and access-pack panel are available in [assets/artwork](assets/artwork/README.md). These are separate illustrative assets generated to match the design mockup. The page layout should place them as independent image elements, with the text and controls rendered as live HTML.
 

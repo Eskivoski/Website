@@ -1,4 +1,4 @@
-import { scenarios } from "./scenarios.js?v=7";
+import { scenarios } from "./scenarios.js?v=8";
 
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
@@ -9,6 +9,7 @@ if (catalog && cardTemplate) {
     const art = card.querySelector(".scenario-art");
     const summary = card.querySelector(".scenario-details");
     const detailsLink = card.querySelector("[data-scenario-link]");
+    if (scenario.demoUrl) card.querySelector("[data-demo-link]").href = scenario.demoUrl;
 
     card.querySelector("h3").textContent = scenario.title;
     if (scenario.cardArtwork) {
