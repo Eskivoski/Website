@@ -26,7 +26,7 @@ Open `/web/` on the pilot origin, including its base path if configured. Sign In
 
 ## Public Midway demo accounts
 
-The public Website looks for Midway under `/play/midway/` on `https://salton.infotec.cc`. Deploy a separate Core service on that path with email authentication and the public demo restriction enabled. Website offers signup and saved demos only when the service reports email authentication, the server-side demo restriction and no pilot reference login. A missing or incompatible service leaves the existing catalog and account notice available.
+The public Website looks for Midway under `/play/midway/` on `https://eskivoski.infotec.cc`. Deploy a separate Core service on that path with email authentication and the public demo restriction enabled. Website offers signup and saved demos only when the service reports email authentication, the server-side demo restriction and no pilot reference login. A missing or incompatible service leaves the existing catalog and account notice available.
 
 ## Policies and preferences
 

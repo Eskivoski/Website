@@ -1,2 +1,2 @@
 export const midwayPilot = false;
-export const publicMidwayOrigin = "https://salton.infotec.cc";
+export const publicMidwayOrigin = "https://eskivoski.infotec.cc";
