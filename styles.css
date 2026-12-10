@@ -120,11 +120,11 @@ a { color: inherit; }
   text-transform: uppercase;
 }
 
-.compass {
+.brand-emblem {
+  display: block;
   flex: none;
-  width: clamp(2.5rem, 5vw, 3.5rem);
-  aspect-ratio: 66 / 59;
-  background: url("assets/homepage-mockup.webp") no-repeat 2.82% .24% / 1816.67% 2223.73%;
+  width: clamp(2.5rem, 5.25vw, 3.75rem);
+  height: auto;
 }
 
 .primary-nav, .footer-nav {
