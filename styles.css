@@ -235,35 +235,26 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 
 .pack {
   display: grid;
-  grid-template-columns: minmax(0, 30fr) minmax(0, 50fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
   align-items: center;
   gap: 1.1rem;
-  padding-right: 1.2rem;
   background: var(--ivory);
   color: var(--ink);
 }
 
-.pack-art {
+.pack-art, .pack-scenario-art {
   display: block;
   width: 100%;
   height: auto;
-  mask-image: linear-gradient(to right, #000 65%, transparent 97%);
 }
-.pack-copy { padding: 1rem 0; }
+.pack-art { mask-image: linear-gradient(to right, #000 65%, transparent 97%); }
+.pack-scenario-art {
+  width: calc(100% - .95rem);
+  border: 1px solid var(--ink);
+}
+.pack-copy { padding: 1rem 0; text-align: center; }
 .pack-copy h2 { margin-bottom: .4rem; }
-.pack-copy p + p { margin-top: .35rem; }
-.pack-example {
-  display: flex;
-  width: fit-content;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .25rem .75rem;
-  padding: .35rem .65rem;
-  border: 1px solid #a35109;
-  border-radius: .25rem;
-}
-.pack-example strong { color: #793707; font-family: var(--display-font); }
-.pack-button { width: fit-content; }
+.pack-button { margin-top: .65rem; }
 
 .cookie-preferences {
   position: fixed;
@@ -414,14 +405,13 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   .scenario-card { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
   .scenario-copy { padding: .85rem; }
   .scenario-copy h3 { font-size: clamp(1.18rem, 4vw, 1.65rem); }
-  .pack { grid-template-columns: minmax(0, 1fr); gap: .85rem; padding: 0 0 .95rem; }
-  .pack-art {
-    width: min(100%, 28rem);
-    justify-self: center;
-    mask-image: linear-gradient(to bottom, #000 77%, transparent);
+  .pack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+    padding: .75rem .95rem .95rem;
   }
-  .pack-copy { padding: 0 .95rem; }
-  .pack-button { margin-inline: .95rem; }
+  .pack-art, .pack-scenario-art { width: min(100%, 14rem); justify-self: center; }
+  .pack-copy { grid-area: 2 / 1 / 3 / -1; padding: 0; }
   .footer-nav { padding-block: .23rem; font-size: .85rem; }
   .footer-nav a { min-height: 1.65rem; }
 }
