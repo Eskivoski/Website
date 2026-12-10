@@ -24,6 +24,10 @@ node scripts/stage-midway-pilot.cjs /path/to/new-pilot-website
 
 Open `/web/` on the pilot origin, including its base path if configured. Sign In and Create Profile use the same email-code flow. After signing in, My Games lists the signed-in player's Midway rooms. The Midway card opens the pilot lobby. Core checks account, seat and scenario permissions. An ordinary static preview keeps the account notice.
 
+## Public Midway demo accounts
+
+The public Website looks for Midway under `/play/midway/` on `https://salton.infotec.cc`. Deploy a separate Core service on that path with email authentication and the public demo restriction enabled. Website offers signup and saved demos only when the service reports email authentication, the server-side demo restriction and no pilot reference login. A missing or incompatible service leaves the existing catalog and account notice available.
+
 ## Policies and preferences
 
 The [policy preview](policies.html) covers legal notice, privacy, cookies, purchase and renewal, and browser preferences. Before commercial launch, confirm the operator and contact details, the applicable consumer terms, the checkout configuration and the final privacy disclosures. PayPal checkout and optional partner tools are currently unavailable.
