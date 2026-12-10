@@ -1,6 +1,9 @@
 import { scenarios } from "./scenarios.js?v=7";
-import { enablePilotAccess } from "./pilot-access.js";
-import { midwayPilot } from "./pilot-settings.js";
+import { enablePilotAccess } from "./pilot-access.js?v=public-1";
+import * as midwaySettings from "./pilot-settings.js?v=public-1";
+
+const pilotBase = midwaySettings.midwayPilot ? new URL("../", location.href) : null;
+const publicBase = midwaySettings.publicMidwayOrigin === location.origin ? new URL("/play/midway/", location.origin) : null;
 
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
@@ -11,7 +14,11 @@ if (catalog && cardTemplate) {
     const art = card.querySelector(".scenario-art");
     const summary = card.querySelector(".scenario-details");
     const detailsLink = card.querySelector("[data-scenario-link]");
-    if (scenario.demoId) card.querySelector(".scenario-actions a").href = midwayPilot ? "../demo" : `#${scenario.demoId}`;
+    if (scenario.demoId) {
+      const demo = card.querySelector(".scenario-actions a");
+      demo.href = pilotBase ? new URL("demo", pilotBase) : `#${scenario.demoId}`;
+      if (scenario.demoId === "midway-demo") demo.dataset.midwayDemo = "";
+    }
 
     card.querySelector("h3").textContent = scenario.title;
     if (scenario.cardArtwork) {
@@ -87,7 +94,7 @@ if (demoView) {
 
   function showCurrentView() {
     const showDemo = location.hash === "#midway-demo";
-    if (showDemo && midwayPilot) return location.replace("../demo");
+    if (showDemo && pilotBase) return location.replace(new URL("demo", pilotBase));
     if (showDemo === !demoView.hidden) return;
     homepage.hidden = showDemo;
     demoView.hidden = !showDemo;
@@ -108,4 +115,4 @@ if (demoView) {
   showCurrentView();
 }
 
-if (midwayPilot) enablePilotAccess();
+if (pilotBase || publicBase) enablePilotAccess(pilotBase || publicBase, !pilotBase);
