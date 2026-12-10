@@ -14,6 +14,16 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Narrow the window to try th
 
 Add entries to [scenarios.js](scenarios.js) to extend the catalog. Standalone high-resolution image assets for the hero, four scenario cards, and access-pack panel are available in [assets/artwork](assets/artwork/README.md). These are separate illustrative assets generated to match the design mockup. The page layout should place them as independent image elements, with the text and controls rendered as live HTML.
 
+## Private Midway pilot
+
+Stage the Website on a new path and set `MIDWAY_WEBSITE_PREVIEW_DIR` on the Supabase-enabled Midway pilot to that path.
+
+```sh
+node scripts/stage-midway-pilot.cjs /path/to/new-pilot-website
+```
+
+Open `/web/` on the pilot origin, including its base path if configured. Sign In and Create Profile use the same email-code flow. After signing in, My Games lists the signed-in player's Midway rooms. The Midway card opens the pilot lobby. Core checks account, seat and scenario permissions. An ordinary static preview keeps the account notice.
+
 ## Policies and preferences
 
 The [policy preview](policies.html) covers legal notice, privacy, cookies, purchase and renewal, and browser preferences. Before commercial launch, confirm the operator and contact details, the applicable consumer terms, the checkout configuration and the final privacy disclosures. PayPal checkout and optional partner tools are currently unavailable.

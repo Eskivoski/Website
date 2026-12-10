@@ -1,0 +1,182 @@
+const modes = new Map([["demo", "Demo"], ["ai", "Against the computer"], ["pvp", "Multiplayer"]]);
+const sides = new Map([["us", "United States"], ["jp", "Japan"]]);
+const phases = new Map([["setup", "Deployment"], ["play", "In progress"], ["end", "Finished"]]);
+
+async function request(path, { data, signal } = {}) {
+  const options = { credentials: "same-origin", cache: "no-store", signal };
+  if (data) Object.assign(options, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Midway": "1" },
+    body: JSON.stringify(data)
+  });
+  const response = await fetch(`../api/${path}`, options);
+  if (!response.ok) throw Object.assign(new Error("Pilot request failed"), { status: response.status });
+  return response.json();
+}
+
+function gameEntry(game) {
+  if (typeof game?.id !== "string" || !/^[a-f0-9]{24}$/.test(game.id)) return [];
+
+  const entry = document.createElement("li");
+  const link = document.createElement("a");
+  const date = Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "";
+  link.href = `../partida/${game.id}`;
+  link.textContent = [modes.get(game.mode) || "Midway", sides.get(game.side), phases.get(game.phase), date]
+    .filter(Boolean).join(" · ");
+  entry.append(link);
+  return [entry];
+}
+
+function enableEmailForm(form, onSignIn) {
+  const email = form.querySelector("#pilot-email");
+  const code = form.querySelector("#pilot-code");
+  const codeLabel = form.querySelector('label[for="pilot-code"]');
+  const submit = form.querySelector('[type="submit"]');
+  const reset = form.querySelector("[data-pilot-reset]");
+  const status = form.querySelector("[data-login-status]");
+  let awaitingCode = false;
+
+  function showCode(show) {
+    awaitingCode = show;
+    email.readOnly = show;
+    codeLabel.hidden = code.hidden = reset.hidden = !show;
+    code.disabled = !show;
+    code.required = show;
+    code.value = "";
+    submit.textContent = show ? "Sign in" : "Send code";
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    submit.disabled = reset.disabled = true;
+    status.textContent = "";
+    try {
+      if (awaitingCode) {
+        await request("access/email/verify", { data: { email: email.value.trim(), token: code.value.trim() } });
+        form.reset();
+        showCode(false);
+        await onSignIn();
+      } else {
+        await request("access/email/send", { data: { email: email.value.trim() } });
+        showCode(true);
+        status.textContent = "Check your email for the one-time code.";
+        code.focus();
+      }
+    } catch (error) {
+      status.textContent = error.status === 429 ? "Too many requests. Wait a moment and try again." :
+        awaitingCode ? "We couldn’t verify the code. Check it or start over." :
+          "We couldn’t send a code. Try again.";
+    } finally {
+      submit.disabled = reset.disabled = false;
+    }
+  });
+
+  reset.addEventListener("click", () => {
+    showCode(false);
+    status.textContent = "";
+    email.focus();
+  });
+}
+
+export function enablePilotAccess() {
+  const login = document.querySelectorAll("[data-pilot-login]");
+  const account = document.querySelectorAll("[data-pilot-account]");
+  const logout = document.querySelector("[data-pilot-logout]");
+  if (!logout) return;
+  const error = document.querySelector("[data-pilot-error]");
+  const form = document.querySelector("#pilot-login");
+  const panel = document.querySelector("#my-games");
+  const list = panel?.querySelector("[data-games-list]");
+  const status = panel?.querySelector("[data-games-status]");
+  let pending;
+
+  for (const node of document.querySelectorAll("[data-pilot-copy]")) node.textContent = node.dataset.pilotCopy;
+
+  function showAccount(signedIn) {
+    for (const control of login) control.hidden = signedIn;
+    for (const control of account) control.hidden = !signedIn;
+    if (signedIn && form) form.hidden = true;
+    if (panel) panel.hidden = !signedIn;
+    list?.replaceChildren();
+  }
+
+  function showError(message) {
+    error.textContent = message;
+    error.hidden = !message;
+  }
+
+  async function refresh() {
+    pending?.abort();
+    pending = new AbortController();
+    const { signal } = pending;
+    showAccount(false);
+    showError("");
+    if (form) form.hidden = true;
+
+    try {
+      const access = await request("access", { signal });
+      if (signal.aborted) return;
+      if (form) form.hidden = !access.supabaseLogin;
+      if (!access.signedIn || !access.accountSession) {
+        if (!access.supabaseLogin) showError("Sign-in is unavailable in this pilot.");
+        return;
+      }
+      showAccount(true);
+      if (panel && location.hash === "#my-games") panel.scrollIntoView();
+    } catch {
+      if (!signal.aborted) showError("We couldn’t check your sign-in. Refresh the page to try again.");
+      return;
+    }
+
+    if (!panel) return;
+    status.textContent = "Loading your games…";
+    try {
+      const { games } = await request("partidas", { signal });
+      if (signal.aborted) return;
+      const entries = games.flatMap(gameEntry);
+      list.replaceChildren(...entries);
+      status.textContent = entries.length ? "" : "You don’t have any saved games yet.";
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error.status === 401) {
+        showAccount(false);
+        form.hidden = false;
+        showError("Your session expired. Sign in again.");
+      } else {
+        status.textContent = "We couldn’t load your games. Refresh the page to try again.";
+      }
+    }
+  }
+
+  if (form) enableEmailForm(form, async () => {
+    await refresh();
+    if (!panel.hidden) {
+      location.hash = "my-games";
+      panel.querySelector("h2").focus();
+    }
+  });
+
+  logout.addEventListener("click", async () => {
+    logout.disabled = true;
+    try {
+      await request("access/email/logout", { data: {} });
+      await refresh();
+      if (location.hash === "#my-games") history.replaceState(null, "", "#player-access");
+      const focus = login[0].getClientRects().length ? login[0] : document.querySelector(".menu-toggle");
+      focus.focus();
+    } catch {
+      showError("We couldn’t sign you out. Try again.");
+    } finally {
+      logout.disabled = false;
+    }
+  });
+
+  addEventListener("pagehide", () => {
+    pending?.abort();
+    showAccount(false);
+  });
+  addEventListener("pageshow", event => {
+    if (event.persisted) refresh();
+  });
+  refresh();
+}

@@ -1,4 +1,6 @@
 import { scenarios } from "./scenarios.js?v=7";
+import { enablePilotAccess } from "./pilot-access.js";
+import { midwayPilot } from "./pilot-settings.js";
 
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
@@ -9,7 +11,7 @@ if (catalog && cardTemplate) {
     const art = card.querySelector(".scenario-art");
     const summary = card.querySelector(".scenario-details");
     const detailsLink = card.querySelector("[data-scenario-link]");
-    if (scenario.demoId) card.querySelector(".scenario-actions a").href = `#${scenario.demoId}`;
+    if (scenario.demoId) card.querySelector(".scenario-actions a").href = midwayPilot ? "../demo" : `#${scenario.demoId}`;
 
     card.querySelector("h3").textContent = scenario.title;
     if (scenario.cardArtwork) {
@@ -56,7 +58,7 @@ menuButton.addEventListener("click", () => {
 });
 
 navigation.addEventListener("click", event => {
-  if (event.target.closest("a") && menuButton.getAttribute("aria-expanded") === "true") {
+  if (event.target.closest("a, [data-pilot-logout]") && menuButton.getAttribute("aria-expanded") === "true") {
     menuButton.focus();
     setMenuOpen(false);
   }
@@ -85,6 +87,7 @@ if (demoView) {
 
   function showCurrentView() {
     const showDemo = location.hash === "#midway-demo";
+    if (showDemo && midwayPilot) return location.replace("../demo");
     if (showDemo === !demoView.hidden) return;
     homepage.hidden = showDemo;
     demoView.hidden = !showDemo;
@@ -104,3 +107,5 @@ if (demoView) {
   addEventListener("hashchange", showCurrentView);
   showCurrentView();
 }
+
+if (midwayPilot) enablePilotAccess();

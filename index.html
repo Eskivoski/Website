@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
-  <link rel="stylesheet" href="styles.css?v=7">
-  <script type="module" src="site.js?v=7"></script>
+  <link rel="stylesheet" href="styles.css?v=pilot-1">
+  <script type="module" src="site.js?v=pilot-1"></script>
   <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
@@ -21,8 +21,11 @@
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
         <a href="#scenarios-title">Scenarios</a>
         <a href="#pack-title">Access Pack</a>
-        <a href="#player-access">Sign In</a>
-        <a class="outline-button" href="#player-access">Create Profile</a>
+        <a href="#player-access" data-pilot-login>Sign In</a>
+        <a class="outline-button" href="#player-access" data-pilot-login>Create Profile</a>
+        <a href="#my-games" data-pilot-account hidden>My Games</a>
+        <button class="outline-button" type="button" data-pilot-logout data-pilot-account hidden>Sign Out</button>
+        <span data-pilot-error role="status" hidden></span>
       </nav>
     </div>
   </header>
@@ -33,7 +36,7 @@
         <div class="hero-copy">
           <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
           <a class="button hero-button" href="#scenarios-title">Explore the Demos</a>
-          <p>Midway is available to play now. Player profiles and other demos are planned.</p>
+          <p data-pilot-copy="Sign in to play the Midway pilot and return to your saved games.">Midway is available to play now. Player profiles and other demos are planned.</p>
         </div>
       </div>
     </section>
@@ -59,7 +62,25 @@
 
       <section class="preview-notice" id="player-access" aria-labelledby="player-access-title">
         <h2 id="player-access-title">Player Access</h2>
-        <p>Player accounts and PayPal checkout are planned. You can play the Midway demo without an account.</p>
+        <p data-pilot-copy="Midway is available in this pilot. Other demos and PayPal checkout are planned.">Player accounts and PayPal checkout are planned. You can play the Midway demo without an account.</p>
+        <form id="pilot-login" class="pilot-login" hidden>
+          <label for="pilot-email">Email</label>
+          <input id="pilot-email" type="email" autocomplete="email" required maxlength="254">
+          <label for="pilot-code" hidden>One-time code</label>
+          <input id="pilot-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" hidden disabled>
+          <div class="pilot-login-actions">
+            <button type="submit" class="outline-button">Send code</button>
+            <button type="button" class="outline-button" data-pilot-reset hidden>Start over</button>
+          </div>
+          <p data-login-status role="status"></p>
+        </form>
+      </section>
+
+      <section class="preview-notice" id="my-games" aria-labelledby="my-games-title" hidden>
+        <h2 id="my-games-title" tabindex="-1">My Games</h2>
+        <p data-games-status role="status"></p>
+        <ul data-games-list></ul>
+        <a href="../demo">Open the Midway lobby</a>
       </section>
 
     </div>
