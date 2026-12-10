@@ -303,16 +303,17 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 
 .preview-notice h2 { font-size: 1.35rem; margin-bottom: .35rem; }
 .pilot-login {
-  display: grid;
-  gap: .5rem;
-  max-width: 24rem;
-  margin-top: 1rem;
+  margin: 0;
 }
 .pilot-login input {
   font: inherit;
   padding: .5rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 24rem;
 }
 .pilot-login-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pilot-login [data-login-status]:empty { display: none; }
 
 .policy-layout {
   display: grid;

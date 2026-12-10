@@ -30,7 +30,6 @@ function gameEntry(base, game) {
 function enableEmailForm(form, base, onSignIn) {
   const email = form.querySelector("#pilot-email");
   const code = form.querySelector("#pilot-code");
-  const codeLabel = form.querySelector('label[for="pilot-code"]');
   const submit = form.querySelector('[type="submit"]');
   const reset = form.querySelector("[data-pilot-reset]");
   const status = form.querySelector("[data-login-status]");
@@ -39,11 +38,12 @@ function enableEmailForm(form, base, onSignIn) {
   function showCode(show) {
     awaitingCode = show;
     email.readOnly = show;
-    codeLabel.hidden = code.hidden = reset.hidden = !show;
+    email.hidden = show;
+    code.hidden = reset.hidden = !show;
     code.disabled = !show;
     code.required = show;
     code.value = "";
-    submit.textContent = show ? "Sign in" : "Send code";
+    submit.textContent = show ? "Verify Code" : "Sign In";
   }
 
   form.addEventListener("submit", async event => {
@@ -85,6 +85,7 @@ export function enablePilotAccess(base, publicDemo) {
   if (!logout) return;
   const error = document.querySelector("[data-pilot-error]");
   const form = document.querySelector("#pilot-login");
+  const fallback = document.querySelector("[data-login-fallback]");
   const panel = document.querySelector("#my-games");
   const list = panel?.querySelector("[data-games-list]");
   const status = panel?.querySelector("[data-games-status]");
@@ -98,6 +99,7 @@ export function enablePilotAccess(base, publicDemo) {
   if (lobby) lobby.href = new URL("demo", base);
 
   function showCopy(enabled) {
+    if (fallback) fallback.hidden = enabled;
     for (const [node, original] of copies) {
       node.textContent = enabled ? node.dataset[publicDemo ? "publicCopy" : "pilotCopy"] : original;
     }
@@ -135,6 +137,9 @@ export function enablePilotAccess(base, publicDemo) {
       }
       showCopy(true);
       if (form) form.hidden = !access.supabaseLogin;
+      if (form && access.supabaseLogin && !access.signedIn && location.hash === "#player-access") {
+        form.querySelector("#pilot-email").focus({ preventScroll: true });
+      }
       if (!access.signedIn || !access.accountSession) {
         if (!access.supabaseLogin) showError("Sign-in is unavailable in this pilot.");
         return;

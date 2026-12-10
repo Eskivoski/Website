@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=7";
-import { enablePilotAccess } from "./pilot-access.js?v=public-1";
+import { enablePilotAccess } from "./pilot-access.js?v=signin-1";
 import * as midwaySettings from "./pilot-settings.js?v=public-1";
 
 const pilotBase = midwaySettings.midwayPilot ? new URL("../", location.href) : null;
