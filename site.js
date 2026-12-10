@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=7";
-import { enablePilotAccess } from "./pilot-access.js?v=signin-1";
+import { enablePilotAccess } from "./pilot-access.js?v=signin-2";
 import * as midwaySettings from "./pilot-settings.js?v=public-1";
 
 const pilotBase = midwaySettings.midwayPilot ? new URL("../", location.href) : null;
@@ -55,6 +55,8 @@ if (catalog && cardTemplate) {
 
 const menuButton = document.querySelector(".menu-toggle");
 const navigation = document.querySelector("#primary-nav");
+const mobileMenu = matchMedia("(max-width: 760px)");
+const playerAccess = document.querySelector("#player-access");
 
 function setMenuOpen(open) {
   menuButton.setAttribute("aria-expanded", String(open));
@@ -65,7 +67,8 @@ menuButton.addEventListener("click", () => {
 });
 
 navigation.addEventListener("click", event => {
-  if (event.target.closest("a, [data-pilot-logout]") && menuButton.getAttribute("aria-expanded") === "true") {
+  if (event.target.closest('a:not([href="#player-access"]), [data-pilot-logout]') &&
+      menuButton.getAttribute("aria-expanded") === "true") {
     menuButton.focus();
     setMenuOpen(false);
   }
@@ -78,7 +81,24 @@ document.querySelector(".site-header").addEventListener("keydown", event => {
   }
 });
 
-matchMedia("(max-width: 760px)").addEventListener("change", () => setMenuOpen(false));
+if (playerAccess) {
+  function showPlayerAccess() {
+    if (mobileMenu.matches) setMenuOpen(true);
+    playerAccess.querySelector("form:not([hidden]) input:not([hidden])")?.focus({ preventScroll: true });
+  }
+
+  addEventListener("hashchange", () => {
+    if (location.hash === "#player-access") showPlayerAccess();
+  });
+  document.addEventListener("click", event => {
+    if (!event.defaultPrevented && event.target.closest('a[href="#player-access"]')) showPlayerAccess();
+  });
+  if (location.hash === "#player-access") showPlayerAccess();
+}
+
+mobileMenu.addEventListener("change", () => {
+  setMenuOpen(mobileMenu.matches && !!playerAccess && location.hash === "#player-access");
+});
 
 const demoView = document.querySelector("#midway-demo");
 if (demoView) {
@@ -115,4 +135,4 @@ if (demoView) {
   showCurrentView();
 }
 
-if (pilotBase || publicBase) enablePilotAccess(pilotBase || publicBase, !pilotBase);
+if (pilotBase || publicBase) enablePilotAccess(pilotBase || publicBase, !pilotBase, () => setMenuOpen(false));

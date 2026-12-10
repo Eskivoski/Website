@@ -302,18 +302,27 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 }
 
 .preview-notice h2 { font-size: 1.35rem; margin-bottom: .35rem; }
-.pilot-login {
-  margin: 0;
+.pilot-login { width: clamp(16.5rem, 27vw, 17rem); max-width: 100%; }
+.pilot-login-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .5rem;
 }
+.pilot-login-actions button { white-space: nowrap; }
 .pilot-login input {
-  font: inherit;
-  padding: .5rem;
-  flex: 1 1 14rem;
+  width: 100%;
   min-width: 0;
-  max-width: 24rem;
+  border: 1px solid var(--rule);
+  border-radius: .25rem;
+  font: inherit;
+  font-size: 1rem;
+  padding: .5rem .35rem;
 }
-.pilot-login-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pilot-login [data-pilot-reset] { grid-column: 1 / -1; justify-self: start; }
+.pilot-login [data-login-status], [data-login-fallback] { margin-top: .35rem; font-size: .9rem; }
 .pilot-login [data-login-status]:empty { display: none; }
+[data-login-fallback] { display: none; max-width: 15rem; }
+#player-access:target [data-login-fallback] { display: block; }
 
 .policy-layout {
   display: grid;
