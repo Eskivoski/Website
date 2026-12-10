@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
-  <link rel="stylesheet" href="styles.css?v=signin-1">
-  <script type="module" src="site.js?v=signin-1"></script>
+  <link rel="stylesheet" href="styles.css?v=signin-2">
+  <script type="module" src="site.js?v=signin-2"></script>
   <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
@@ -21,7 +21,19 @@
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
         <a href="#scenarios-title">Scenarios</a>
         <a href="#pack-title">Access Pack</a>
-        <a class="outline-button" href="#player-access" data-pilot-login>Sign In</a>
+        <div id="player-access">
+          <a class="outline-button" href="#player-access" data-pilot-login>Sign In</a>
+          <p data-login-fallback role="status">Sign-in is unavailable. You can play the Midway demo without an account.</p>
+          <form id="pilot-login" class="pilot-login" aria-label="Sign in" hidden>
+            <div class="pilot-login-actions">
+              <button type="submit" class="outline-button">Sign In</button>
+              <input id="pilot-email" type="email" aria-label="Email" placeholder="youremail@here.com" autocomplete="email" required maxlength="254">
+              <input id="pilot-code" type="text" aria-label="One-time code" placeholder="One-time code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" hidden disabled>
+              <button type="button" class="outline-button" data-pilot-reset hidden>Change email</button>
+            </div>
+            <p data-login-status role="status"></p>
+          </form>
+        </div>
         <a href="#my-games" data-pilot-account hidden>My Games</a>
         <button class="outline-button" type="button" data-pilot-logout data-pilot-account hidden>Sign Out</button>
         <span data-pilot-error role="status" hidden></span>
@@ -58,19 +70,6 @@
         </div>
         <a class="button pack-button" href="policies.html#purchase-terms">View the Pack</a>
       </section>
-
-      <div id="player-access">
-        <p data-login-fallback>Player accounts and PayPal checkout are planned. You can play the Midway demo without an account.</p>
-        <form id="pilot-login" class="pilot-login" aria-label="Sign in" hidden>
-          <div class="pilot-login-actions">
-            <input id="pilot-email" type="email" aria-label="Email" placeholder="youremail@here.com" autocomplete="email" required maxlength="254">
-            <input id="pilot-code" type="text" aria-label="One-time code" placeholder="One-time code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" hidden disabled>
-            <button type="submit" class="outline-button">Sign In</button>
-            <button type="button" class="outline-button" data-pilot-reset hidden>Change email</button>
-          </div>
-          <p data-login-status role="status"></p>
-        </form>
-      </div>
 
       <section class="preview-notice" id="my-games" aria-labelledby="my-games-title" hidden>
         <h2 id="my-games-title" tabindex="-1">My Games</h2>

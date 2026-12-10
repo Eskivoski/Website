@@ -78,13 +78,14 @@ function enableEmailForm(form, base, onSignIn) {
   });
 }
 
-export function enablePilotAccess(base, publicDemo) {
+export function enablePilotAccess(base, publicDemo, onSignedIn) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
   if (!logout) return;
   const error = document.querySelector("[data-pilot-error]");
   const form = document.querySelector("#pilot-login");
+  const playerAccess = document.querySelector("#player-access");
   const fallback = document.querySelector("[data-login-fallback]");
   const panel = document.querySelector("#my-games");
   const list = panel?.querySelector("[data-games-list]");
@@ -109,7 +110,8 @@ export function enablePilotAccess(base, publicDemo) {
   function showAccount(signedIn) {
     for (const control of login) control.hidden = signedIn;
     for (const control of account) control.hidden = !signedIn;
-    if (signedIn && form) form.hidden = true;
+    if (form) form.hidden = true;
+    if (playerAccess) playerAccess.hidden = signedIn;
     if (panel) panel.hidden = !signedIn;
     list?.replaceChildren();
   }
@@ -125,7 +127,6 @@ export function enablePilotAccess(base, publicDemo) {
     const { signal } = pending;
     showAccount(false);
     showError("");
-    if (form) form.hidden = true;
 
     try {
       const access = await request(base, "access", { signal });
@@ -136,12 +137,11 @@ export function enablePilotAccess(base, publicDemo) {
         return;
       }
       showCopy(true);
-      if (form) form.hidden = !access.supabaseLogin;
-      if (form && access.supabaseLogin && !access.signedIn && location.hash === "#player-access") {
-        form.querySelector("#pilot-email").focus({ preventScroll: true });
-      }
       if (!access.signedIn || !access.accountSession) {
-        if (!access.supabaseLogin) showError("Sign-in is unavailable in this pilot.");
+        if (form && access.supabaseLogin) {
+          showForm();
+          if (location.hash === "#player-access") form.querySelector("#pilot-email").focus({ preventScroll: true });
+        } else if (!access.supabaseLogin) showError("Sign-in is unavailable in this pilot.");
         return;
       }
       showAccount(true);
@@ -166,7 +166,7 @@ export function enablePilotAccess(base, publicDemo) {
       if (signal.aborted) return;
       if (error.status === 401) {
         showAccount(false);
-        form.hidden = false;
+        if (form) showForm();
         showError("Your session expired. Sign in again.");
       } else {
         status.textContent = "We couldn’t load your games. Refresh the page to try again.";
@@ -174,9 +174,15 @@ export function enablePilotAccess(base, publicDemo) {
     }
   }
 
+  function showForm() {
+    form.hidden = false;
+    for (const control of login) control.hidden = true;
+  }
+
   if (form) enableEmailForm(form, base, async () => {
     await refresh();
     if (!panel.hidden) {
+      onSignedIn();
       location.hash = "my-games";
       panel.querySelector("h2").focus();
     }
@@ -188,7 +194,9 @@ export function enablePilotAccess(base, publicDemo) {
       await request(base, "access/email/logout", { data: {} });
       await refresh();
       if (location.hash === "#my-games") history.replaceState(null, "", "#player-access");
-      const focus = login[0].getClientRects().length ? login[0] : document.querySelector(".menu-toggle");
+      const email = form?.querySelector("#pilot-email");
+      const focus = [email, login[0]].find(control => control?.getClientRects().length) ||
+        document.querySelector(".menu-toggle");
       focus.focus();
     } catch {
       showError("We couldn’t sign you out. Try again.");
