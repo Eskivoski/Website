@@ -94,10 +94,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
     .map(node => [node, node.textContent]);
   const demo = document.querySelector("[data-midway-demo]");
   const originalDemoHref = demo?.getAttribute("href");
-  const lobby = panel?.querySelector("[data-midway-lobby]");
   let pending;
-
-  if (lobby) lobby.href = new URL("demo", base);
 
   function showCopy(enabled) {
     if (fallback) fallback.hidden = enabled;
