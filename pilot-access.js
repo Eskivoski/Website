@@ -4,7 +4,7 @@ const phases = new Map([["setup", "Deployment"], ["play", "In progress"], ["end"
 
 export async function request(base, path, { data, signal, timeoutMs = 10000 } = {}) {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const options = { credentials: "same-origin", cache: "no-store",
+  const options = { credentials: "same-origin", cache: "no-store", redirect: "error",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
   if (data) Object.assign(options, {
     method: "POST",
@@ -16,15 +16,16 @@ export async function request(base, path, { data, signal, timeoutMs = 10000 } = 
   return response.json();
 }
 
-function gameEntry(base, game, embeddedGames) {
-  if (typeof game?.id !== "string" || !/^[a-f0-9]{24}$/.test(game.id)) return [];
+function gameEntry(routes, game, embeddedGames) {
+  const target = routes.room(game);
+  if (!target) return [];
 
   const entry = document.createElement("li");
   const link = document.createElement("a");
   const date = Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "";
-  const url = new URL(`partida/${game.id}`, base);
-  link.href = embeddedGames ? "#play=" + encodeURIComponent(url.pathname) : url;
-  link.textContent = [modes.get(game.mode) || "Midway", sides.get(game.side), phases.get(game.phase), date]
+  link.href = embeddedGames ? target.hash : target.url;
+  const side = target.route.id === "midway-1942" ? sides.get(game.side) : game.side;
+  link.textContent = [target.route.title, modes.get(game.mode), side, phases.get(game.phase), date]
     .filter(Boolean).join(" · ");
   entry.append(link);
   return [entry];
@@ -87,7 +88,7 @@ export function enableEmailForm(form, base, onSignIn) {
   });
 }
 
-export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = false } = {}) {
+export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = false, routes }) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
@@ -177,6 +178,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
       }
     } catch {
       if (!signal.aborted) {
+        showAccount(false);
         if (publicDemo) showCopy(false);
         else showError("We couldn’t check your sign-in. Refresh the page to try again.");
       }
@@ -188,9 +190,10 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     try {
       const { games } = await request(base, "partidas", { signal });
       if (signal.aborted) return;
-      const entries = games.flatMap(game => gameEntry(base, game, modalSignIn));
+      const entries = games.flatMap(game => gameEntry(routes, game, modalSignIn));
       list.replaceChildren(...entries);
-      status.textContent = entries.length ? "" : "You don’t have any saved games yet.";
+      status.textContent = entries.length < games.length ? "Some games are unavailable." :
+        entries.length ? "" : "You don’t have any saved games yet.";
     } catch (error) {
       if (signal.aborted) return;
       if (error.status === 401) {
