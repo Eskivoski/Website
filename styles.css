@@ -261,13 +261,10 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 
 .welcome-pack-hero {
   border-bottom: 1px solid var(--rule);
-  display: grid;
-  align-items: center;
-  min-height: clamp(29rem, 48vw, 40rem);
-  padding-block: clamp(2rem, 5vw, 4.5rem);
+  padding-block: clamp(2.5rem, 8vw, 5rem);
   background:
     linear-gradient(90deg, #0c212d 25%, #0c212de8 32%, #0c212d3d 57%, transparent 76%),
-    url("assets/artwork/welcome-pack-generals-map-table-wide.jpg") right center / contain no-repeat #0c212d;
+    url("assets/artwork/welcome-pack-generals-map-table-wide.jpg") right 50% / max(74%, 47rem) auto no-repeat #0c212d;
 }
 .welcome-pack-hero h1 {
   max-width: 10ch;
@@ -304,11 +301,9 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 
 @media (max-width: 760px) {
   .welcome-pack-hero {
-    display: block;
-    min-height: 0;
-    padding-block: 66.667vw 2rem;
+    padding-block: clamp(11rem, 45vw, 16rem) 2rem;
     background:
-      linear-gradient(180deg, transparent 57vw, #0c212d 66.667vw),
+      linear-gradient(180deg, transparent 3rem, #0c212d clamp(13rem, 55vw, 19rem)),
       url("assets/artwork/welcome-pack-generals-map-table-wide.jpg") center top / 100% auto no-repeat #0c212d;
   }
   .welcome-pack-hero h1 { max-width: none; }
