@@ -9,6 +9,13 @@ const gameBase = pilotBase || publicBase;
 const dialog = document.querySelector("[data-play-login]");
 const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : publicBase));
 
+const packPlay = document.querySelector("[data-pack-play]");
+if (packPlay && playEnabled) {
+  const status = document.querySelector("[data-pack-play-status]");
+  packPlay.disabled = false;
+  packPlay.addEventListener("click", () => startScenario(packPlay.dataset.packPlay, packPlay, status));
+}
+
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
 if (catalog && cardTemplate) {
@@ -293,7 +300,7 @@ if (gameBase && document.querySelector("[data-pack-purchase]")) {
   }
 
   async function checkout() {
-    if (!checkingPayment && !offer) return;
+    if (buy.disabled || (!checkingPayment && !offer)) return;
     buy.disabled = true;
     report(checkingPayment ? "Checking your PayPal payment…" : "Preparing your PayPal checkout…");
     try {
@@ -341,10 +348,8 @@ if (gameBase && document.querySelector("[data-pack-purchase]")) {
   }
 
   buy.addEventListener("click", checkout);
-  let offerLoaded = false;
-  async function showPackPurchase() {
-    if (!isWelcomePackView() || offerLoaded) return;
-    offerLoaded = true;
+  let offerLoading;
+  async function initializePackPurchase() {
     await loadOffer();
     if (outcome === "cancel") report("PayPal checkout was cancelled.");
     if (checkingPayment) await checkout();
@@ -361,6 +366,15 @@ if (gameBase && document.querySelector("[data-pack-purchase]")) {
       }
     }
   }
+  function showPackPurchase() {
+    if (isWelcomePackView()) offerLoading ??= initializePackPurchase();
+  }
+  document.querySelector("[data-pack-subscribe]")?.addEventListener("click", async event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    showPackPurchase();
+    await offerLoading;
+    if (isWelcomePackView()) await checkout();
+  });
   addEventListener("hashchange", showPackPurchase);
   showPackPurchase();
 }
