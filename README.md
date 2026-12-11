@@ -36,7 +36,6 @@ The preview stores an essential-only preference locally. Before adding optional 
 
 ## Homepage design
 
-- [Design reference](docs/homepage-design-reference.md) — typography, sampled web colors, approximate Pantone references, layout, and player access.
 - [Original mockup (PNG, 1199 × 1312)](assets/homepage-mockup.png) — full-quality reference.
 - [Mockup preview (WebP)](assets/homepage-mockup.webp) — lighter preview of the same design.
 - [Standalone artwork files](assets/artwork/README.md) — six independent PNG illustrations for page layout work.
