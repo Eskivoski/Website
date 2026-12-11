@@ -261,16 +261,14 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 
 .welcome-pack-hero {
   border-bottom: 1px solid var(--rule);
-  background: #0c212d;
-}
-.welcome-pack-hero-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: center;
-  gap: clamp(1.25rem, 4vw, 3rem);
-  padding-block: clamp(1.25rem, 3vw, 2.5rem);
+  min-height: clamp(29rem, 48vw, 40rem);
+  padding-block: clamp(2rem, 5vw, 4.5rem);
+  background:
+    linear-gradient(90deg, #0c212d 25%, #0c212de8 32%, #0c212d3d 57%, transparent 76%),
+    url("assets/artwork/welcome-pack-generals-map-table-wide.jpg") right center / contain no-repeat #0c212d;
 }
-.welcome-pack-art { display: block; width: 100%; height: auto; }
 .welcome-pack-hero h1 {
   max-width: 10ch;
   font-size: clamp(2.4rem, 6vw, 4.5rem);
@@ -305,8 +303,14 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 .welcome-pack-back { padding-bottom: 2rem; }
 
 @media (max-width: 760px) {
-  .welcome-pack-hero-layout { grid-template-columns: minmax(0, 1fr); }
-  .welcome-pack-art { grid-row: 1; }
+  .welcome-pack-hero {
+    display: block;
+    min-height: 0;
+    padding-block: 66.667vw 2rem;
+    background:
+      linear-gradient(180deg, transparent 57vw, #0c212d 66.667vw),
+      url("assets/artwork/welcome-pack-generals-map-table-wide.jpg") center top / 100% auto no-repeat #0c212d;
+  }
   .welcome-pack-hero h1 { max-width: none; }
   .welcome-pack-layout { grid-template-columns: minmax(0, 1fr); }
   .welcome-pack-offer { grid-row: 1; }
