@@ -46,6 +46,7 @@ main { overflow: auto; }
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+  height: 100%;
 }
 .demo-toolbar {
   display: flex;
@@ -140,6 +141,7 @@ a { color: inherit; }
 
 .primary-nav a:not(.outline-button):hover, .footer-nav a:hover { text-decoration: underline; }
 .primary-nav { font-size: 1.05rem; }
+.account-email { overflow-wrap: anywhere; max-width: 16rem; }
 
 .button, .outline-button, .menu-toggle {
   display: inline-flex;
@@ -228,6 +230,7 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 
 .scenario-copy { display: grid; align-content: space-between; gap: .85rem; padding: 1rem; }
 .scenario-copy h3 { font-size: clamp(1.18rem, 2.45vw, 1.8rem); overflow-wrap: anywhere; }
+.scenario-title-small-word { font-size: 50%; }
 .scenario-actions { display: grid; gap: .42rem; }
 .scenario-actions .button { padding-inline: .5rem; }
 .scenario-actions .button:focus-visible, .pack-button:focus-visible, .cookie-actions .button:focus-visible { outline-color: var(--ink); }
@@ -255,6 +258,59 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 .pack-copy { padding: 1rem 0; text-align: center; }
 .pack-copy h2 { margin-bottom: .4rem; }
 .pack-button { margin-top: .65rem; }
+
+.welcome-pack-hero {
+  border-bottom: 1px solid var(--rule);
+  padding-block: clamp(2.5rem, 8vw, 5rem);
+  background:
+    linear-gradient(90deg, #0c212d 25%, #0c212de8 32%, #0c212d3d 57%, transparent 76%),
+    url("assets/artwork/welcome-pack-submarine-chart-table.jpg") right 61% / max(74%, 47rem) auto no-repeat #0c212d;
+}
+.welcome-pack-hero h1 {
+  max-width: 10ch;
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+}
+.welcome-pack-hero p { max-width: 34ch; margin-block: 1rem 1.4rem; font-size: 1.15rem; }
+.welcome-pack-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.welcome-pack-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
+  align-items: start;
+  gap: clamp(1rem, 4vw, 2.5rem);
+  padding-block: 2rem;
+}
+.welcome-pack-scenarios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.welcome-pack-scenarios article, .welcome-pack-offer {
+  background: var(--ivory);
+  color: var(--ink);
+}
+.welcome-pack-scenarios .scenario-art img { display: block; width: 100%; height: auto; }
+.welcome-pack-scenarios article > div:last-child, .welcome-pack-offer { padding: 1rem; }
+.welcome-pack-scenarios p, .welcome-pack-offer p, .welcome-pack-offer a { margin-top: .65rem; }
+.welcome-pack-offer {
+  border: 1px solid #dfbf92;
+  border-top: 3px solid #b4773d;
+  padding: clamp(1.1rem, 3vw, 1.75rem);
+}
+.welcome-pack-features { padding-left: 1.1em; margin: .85rem 0; }
+.welcome-pack-features li + li { margin-top: .35rem; }
+[data-pack-price] { font-weight: 700; }
+[data-pack-buy] { width: 100%; }
+.welcome-pack-offer a { display: inline-block; }
+.welcome-pack-back { padding-bottom: 2rem; }
+
+@media (max-width: 760px) {
+  .welcome-pack-hero {
+    padding-block: clamp(11rem, 45vw, 16rem) 2rem;
+    background:
+      linear-gradient(180deg, transparent 3rem, #0c212d clamp(13rem, 55vw, 19rem)),
+      url("assets/artwork/welcome-pack-submarine-chart-table.jpg") center top / 100% auto no-repeat #0c212d;
+  }
+  .welcome-pack-hero h1 { max-width: none; }
+  .welcome-pack-layout { grid-template-columns: minmax(0, 1fr); }
+  .welcome-pack-offer { grid-row: 1; }
+  .welcome-pack-scenarios { grid-template-columns: minmax(0, 1fr); }
+}
 
 .cookie-preferences {
   position: fixed;
@@ -421,3 +477,24 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   .scenario-copy { padding: .55rem; }
   .cookie-actions a { min-width: 0; }
 }
+
+.play-login { position: fixed; inset: 0; width: min(27rem, calc(100% - 2rem)); margin: auto; padding: 2rem; border: 1px solid var(--rule); background: var(--deep-teal); color: var(--ivory); max-height: calc(100dvh - 2rem); overflow: auto; }
+.play-login::backdrop { background: rgb(13 17 20 / .78); }
+.play-login .brand { margin: 0 2rem 1.25rem 0; }
+.play-login-emblem { display: block; flex: none; width: clamp(2.5rem, 5.25vw, 3.75rem); height: auto; }
+.play-login h2 { margin: 0 0 .45rem; }
+.play-login-form { display: grid; gap: .75rem; margin-top: 1rem; }
+.play-login-form input { width: 100%; padding: .65rem; border: 1px solid currentColor; font: inherit; }
+.play-login-form [data-login-status]:empty { display: none; }
+.play-login-actions { display: flex; align-items: center; gap: .5rem; }
+.play-login-actions [data-pilot-reset] {
+  flex: 0 0 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.play-login-actions [data-pilot-reset]:hover { color: #ffcd8d; }
+.play-login-close { position: absolute; top: .65rem; right: .65rem; }
+.scenario-play-status { margin: .55rem 0 0; font-size: .9rem; }
