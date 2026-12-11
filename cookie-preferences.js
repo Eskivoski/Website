@@ -2,7 +2,8 @@ const preferenceKey = "eskivoski.cookie-preferences";
 const policyVersion = 1;
 const lifetime = 180 * 24 * 60 * 60 * 1000;
 const status = document.querySelector("[data-cookie-status]");
-const notice = document.querySelector("[data-cookie-notice]");
+const dialog = document.querySelector("[data-cookie-dialog]");
+const trigger = document.querySelector("[data-cookie-trigger]");
 
 function hasCurrentPreference() {
   try {
@@ -25,17 +26,19 @@ for (const button of document.querySelectorAll("[data-keep-essential]")) {
         choice: "essential-only",
       }));
       status.textContent = "Saved for this browser. Optional technologies remain off.";
-      if (notice) {
-        status.focus();
-        notice.hidden = true;
-      }
+      if (dialog) dialog.close();
     } catch {
       status.textContent = "Your browser could not save this choice. Optional technologies remain off.";
     }
   });
 }
 
-if (hasCurrentPreference()) {
-  if (notice) notice.hidden = true;
-  else status.textContent = "Current preference: essential only.";
+if (dialog && typeof dialog.showModal === "function") {
+  trigger.addEventListener("click", event => {
+    event.preventDefault();
+    dialog.showModal();
+  });
+  if (!hasCurrentPreference()) dialog.showModal();
+} else if (hasCurrentPreference()) {
+  status.textContent = "Current preference: essential only.";
 }

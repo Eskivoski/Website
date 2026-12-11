@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Eskivoski Games policies for privacy, cookies and planned purchases.">
   <title>Policies and Preferences | Eskivoski Games</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="site.js"></script>
+  <link rel="icon" href="assets/branding/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="styles.css?v=branding-1">
+  <script type="module" src="site.js?v=signin-2"></script>
   <script type="module" src="cookie-preferences.js"></script>
 </head>
 <body>
@@ -14,19 +15,17 @@
   <header class="site-header">
     <div class="page-width header-layout">
       <a class="brand" href="index.html" aria-label="Eskivoski Games home">
-        <span class="compass" aria-hidden="true">
-          <span class="compass-north">N</span><span class="compass-south">S</span>
-          <span class="compass-east">E</span><span class="compass-west">W</span>
-          <span class="compass-needle"></span>
-        </span>
+        <img class="brand-emblem" src="assets/branding/eskivoski-1024.webp" width="60" height="60" alt="">
         <span class="wordmark">Eskivoski Games</span>
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
         <a href="index.html#scenarios-title">Scenarios</a>
         <a href="index.html#pack-title">Welcome Pack</a>
-        <a href="index.html#player-access">Sign In</a>
-        <a class="outline-button" href="index.html#player-access">Create Profile</a>
+        <a class="outline-button" href="index.html#player-access" data-pilot-login>Sign In</a>
+        <a href="index.html#my-games" data-pilot-account hidden>My Games</a>
+        <button class="outline-button" type="button" data-pilot-logout data-pilot-account hidden>Sign Out</button>
+        <span data-pilot-error role="status" hidden></span>
       </nav>
     </div>
   </header>
@@ -34,7 +33,7 @@
   <main id="main-content" tabindex="-1">
     <div class="page-width policy-layout">
       <h1>Policies and Preferences</h1>
-      <p class="policy-intro">This preview describes the planned service. Player accounts, sales and optional third-party tools are currently unavailable.</p>
+      <p class="policy-intro" data-pilot-copy="This private preview supports email sign-in for the Midway pilot. Sales and optional third-party tools are currently unavailable." data-public-copy="Use email sign-in to save and resume your free Midway demos. Sales and optional third-party tools are currently unavailable.">This preview describes the planned service. Player accounts, sales and optional third-party tools are currently unavailable.</p>
 
       <article class="policy-article" id="legal-notice" aria-labelledby="legal-notice-title">
         <h2 id="legal-notice-title">Legal Notice</h2>
@@ -45,7 +44,7 @@
       <article class="policy-article" id="privacy" aria-labelledby="privacy-title">
         <h2 id="privacy-title">Privacy Policy</h2>
         <h3>Information in this preview</h3>
-        <p>The preview has no account or payment forms. The host may process routine request data, such as IP addresses and browser information, to deliver and secure the site. Cookie preferences stay in your browser.</p>
+        <p data-pilot-copy="The private pilot uses your email address to verify sign-in and associates saved games with your player account. The host may process routine request data, such as IP addresses and browser information, to deliver and secure the site. Cookie preferences stay in your browser." data-public-copy="We use your email address to send sign-in codes and associate saved demos with your player account. The host may process routine request data, such as IP addresses and browser information, to deliver and secure the site. Cookie preferences stay in your browser.">The preview has no account or payment forms. The host may process routine request data, such as IP addresses and browser information, to deliver and secure the site. Cookie preferences stay in your browser.</p>
         <h3>Player accounts and purchases</h3>
         <p>When those features launch, we expect to use contact and profile information to operate accounts, provide access and answer support requests. We expect to use order, access and payment records to fulfil purchases, manage renewals, resolve disputes and meet accounting and legal obligations.</p>
         <p>Checkout is planned through PayPal. PayPal will collect the payment details needed to process a transaction under its own statement. We expect to receive the transaction identifier, amount, payment status and buyer information needed to match a payment to an order. This website will not request your PayPal password or full card number. <a href="https://www.paypal.com/es/legalhub/paypal/privacy-full?locale.x=en_ES">Read PayPal’s Privacy Statement</a>.</p>
@@ -61,7 +60,7 @@
         <h3>What this site stores</h3>
         <p>This preview uses browser storage to remember your cookie choice. The preference is first-party, stays on this device and is treated as current for up to 180 days. You can also clear it in your browser.</p>
         <h3>Essential features and optional purposes</h3>
-        <p>When accounts and checkout launch, essential technologies may keep you signed in, maintain security and complete a payment you request. If you enter PayPal checkout, PayPal’s own privacy and cookie information applies to its services.</p>
+        <p><span data-pilot-copy="The private pilot uses essential cookies to keep you signed in and to maintain access to your game seat." data-public-copy="The Midway demo uses essential cookies to keep you signed in and maintain access to your games.">When accounts and checkout launch, essential technologies may keep you signed in, maintain security and complete a payment you request.</span> If you enter PayPal checkout, PayPal’s own privacy and cookie information applies to its services.</p>
         <p>Analytics, advertising and optional third-party features are off in this preview. If we add them, we will list the providers, purposes, storage durations and policy links before offering a choice. Each optional purpose will start off, and activating one purpose will not activate another. You will be able to change or withdraw a choice using <a href="#cookie-settings">Cookie Settings</a>.</p>
       </article>
 

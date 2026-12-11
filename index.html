@@ -5,28 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
-  <link rel="stylesheet" href="styles.css?v=8">
-  <script type="module" src="site.js?v=8"></script>
-  <script type="module" src="cookie-preferences.js"></script>
+  <link rel="icon" href="assets/branding/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="styles.css?v=branding-1">
+  <script type="module" src="site.js?v=signin-2"></script>
+  <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
     <div class="page-width header-layout">
       <a class="brand" href="index.html" aria-label="Eskivoski Games home">
-        <span class="compass" aria-hidden="true">
-          <span class="compass-north">N</span><span class="compass-south">S</span>
-          <span class="compass-east">E</span><span class="compass-west">W</span>
-          <span class="compass-needle"></span>
-        </span>
+        <img class="brand-emblem" src="assets/branding/eskivoski-1024.webp" width="60" height="60" alt="">
         <span class="wordmark">Eskivoski Games</span>
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
         <a href="#scenarios-title">Scenarios</a>
         <a href="#pack-title">Welcome Pack</a>
-        <a href="#player-access">Sign In</a>
-        <a class="outline-button" href="#player-access">Create Profile</a>
+        <div id="player-access">
+          <a class="outline-button" href="#player-access" data-pilot-login>Sign In</a>
+          <p data-login-fallback role="status">Sign-in is unavailable. You can play the Midway demo without an account.</p>
+          <form id="pilot-login" class="pilot-login" aria-label="Sign in" hidden>
+            <div class="pilot-login-actions">
+              <button type="submit" class="outline-button">Sign In</button>
+              <input id="pilot-email" type="email" aria-label="Email" placeholder="youremail@here.com" autocomplete="email" required maxlength="254">
+              <input id="pilot-code" type="text" aria-label="One-time code" placeholder="One-time code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" hidden disabled>
+              <button type="button" class="outline-button" data-pilot-reset hidden>Change email</button>
+            </div>
+            <p data-login-status role="status"></p>
+          </form>
+        </div>
+        <a href="#my-games" data-pilot-account hidden>My Games</a>
+        <button class="outline-button" type="button" data-pilot-logout data-pilot-account hidden>Sign Out</button>
+        <span data-pilot-error role="status" hidden></span>
       </nav>
     </div>
   </header>
@@ -36,8 +47,8 @@
       <div class="page-width hero-layout">
         <div class="hero-copy">
           <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
-          <a class="button hero-button" href="#scenarios-title">Explore the Demos</a>
-          <p>Play the Midway demo without creating a profile.</p>
+          <a class="button hero-button" href="#scenarios-title">Explore</a>
+          <p data-pilot-copy="Sign in to play the Midway pilot and return to your saved games.">Battles all around the history</p>
         </div>
       </div>
     </section>
@@ -52,33 +63,32 @@
       </section>
 
       <section class="pack" aria-labelledby="pack-title">
-        <div class="pack-art artwork" aria-hidden="true"></div>
+        <img class="pack-art" src="assets/artwork/access-pack-binoculars.png" alt="" width="1536" height="1024" loading="lazy" decoding="async">
         <div class="pack-copy">
           <h2 id="pack-title">Welcome Pack</h2>
-          <p>Select your next challenge. 4 scenarios in one pack.</p>
-          <p><strong>€30 · 6 months included</strong></p>
+          <p>Full Access - Extended Subscription</p>
+          <a class="button pack-button" href="policies.html#purchase-terms">View the Pack</a>
         </div>
-        <a class="button pack-button" href="policies.html#purchase-terms">View the Pack</a>
+        <img class="pack-scenario-art" src="assets/artwork/cards/scenario-midway-443.png" alt="" width="443" height="246" loading="lazy" decoding="async">
       </section>
 
-      <section class="preview-notice" id="player-access" aria-labelledby="player-access-title">
-        <h2 id="player-access-title">Player Access</h2>
-        <p>Player accounts and PayPal checkout are planned. You can play the Midway demo from the catalog.</p>
+      <section class="preview-notice" id="my-games" aria-labelledby="my-games-title" hidden>
+        <h2 id="my-games-title" tabindex="-1">My Games</h2>
+        <p data-games-status role="status"></p>
+        <ul data-games-list></ul>
       </section>
 
-      <section class="cookie-preferences" aria-labelledby="cookies-title" data-cookie-notice>
-        <div>
-          <h2 id="cookies-title">Cookie Preferences</h2>
-          <p>Optional cookies and third-party tracking are off in this preview.</p>
-        </div>
-        <div class="cookie-actions">
-          <button type="button" class="outline-button" data-keep-essential hidden>Keep Essential Only</button>
-          <a class="outline-button" href="policies.html#cookie-settings">Configure</a>
-        </div>
-      </section>
-      <p class="preference-status" data-cookie-status role="status" tabindex="-1"></p>
     </div>
   </main>
+
+  <section class="demo-view" id="midway-demo" role="main" aria-labelledby="demo-title" hidden>
+    <div class="page-width demo-toolbar">
+      <h2 id="demo-title" tabindex="-1">Midway Demo</h2>
+      <a class="outline-button" href="#scenarios-title">Back to Scenarios</a>
+    </div>
+    <!-- Change data-demo-src to wherever this site serves the playable build. -->
+    <iframe title="Midway playable demo" data-demo-frame data-demo-src="/proyectos/midway/"></iframe>
+  </section>
 
   <footer class="site-footer">
     <nav class="page-width footer-nav" aria-label="Policies and preferences">
@@ -86,9 +96,24 @@
       <a href="policies.html#privacy">Privacy</a>
       <a href="policies.html#cookie-policy">Cookie Policy</a>
       <a href="policies.html#purchase-terms">Purchase and Renewal Terms</a>
-      <a href="policies.html#cookie-settings">Cookie Settings</a>
+      <a href="policies.html#cookie-settings" data-cookie-trigger>Cookie Settings</a>
     </nav>
   </footer>
+  <dialog class="cookie-preferences" aria-labelledby="cookies-title" aria-describedby="cookies-description" data-cookie-dialog>
+    <div class="cookie-dialog-layout">
+      <div>
+        <h2 id="cookies-title">Cookie Preferences</h2>
+        <p id="cookies-description">Optional cookies and third-party tracking are off in this preview.</p>
+      </div>
+      <div class="cookie-actions">
+        <button type="button" class="outline-button" data-keep-essential hidden>Keep Essential Only</button>
+        <a class="outline-button" href="policies.html#cookie-settings">Configure</a>
+        <form method="dialog"><button class="outline-button" type="submit">Close</button></form>
+      </div>
+      <p class="preference-status" data-cookie-status role="status"></p>
+    </div>
+  </dialog>
+
 
   <template id="scenario-card">
     <article class="scenario-card">
@@ -96,7 +121,7 @@
       <div class="scenario-copy">
         <h3></h3>
         <div class="scenario-actions">
-          <a class="button" href="#player-access" data-demo-link>Try Demo</a>
+          <a class="button" href="#player-access">Play</a>
           <a class="button" data-scenario-link>View Scenario</a>
         </div>
         <p class="scenario-details" hidden></p>
