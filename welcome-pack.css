@@ -1,0 +1,121 @@
+.welcome-hero {
+  position: relative;
+  isolation: isolate;
+  border-bottom: 1px solid var(--rule);
+  background: #0c212d;
+}
+
+.welcome-hero-image {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 auto;
+  width: 74%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+}
+
+.welcome-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #0c212d 25%, #0c212de8 32%, #0c212d3d 57%, transparent 76%);
+  content: "";
+}
+
+.welcome-hero-inner {
+  display: grid;
+  min-height: clamp(24rem, 32vw, 31rem);
+  align-items: center;
+  padding-block: clamp(2rem, 4vw, 3.75rem);
+}
+
+.welcome-intro { max-width: 24rem; }
+.welcome-intro h1 {
+  max-width: 8ch;
+  color: var(--ivory);
+  font-size: clamp(3rem, 5.7vw, 5rem);
+  letter-spacing: -.05em;
+}
+
+.welcome-intro p {
+  margin-block: 1rem 1.45rem;
+  font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+  text-shadow: 0 1px 5px var(--ink);
+}
+
+.order-panel {
+  padding: clamp(1.25rem, 2.4vw, 1.85rem);
+  border: 1px solid #dfbf92;
+  border-top: 3px solid #b4773d;
+  background: var(--ivory);
+  color: var(--ink);
+  box-shadow: 0 12px 32px #0005;
+}
+
+.order-panel h2 { font-size: 1.55rem; }
+.order-price { margin-block: .7rem .95rem; }
+.order-price strong { font: 700 2.35rem/1.1 var(--display-font); }
+
+.order-features {
+  display: grid;
+  gap: .4rem;
+  margin: 0 0 1.15rem;
+  padding: .95rem 0 0 1.15rem;
+  border-top: 1px solid #bba78a;
+}
+
+.order-features li::marker { color: #8d4007; }
+
+.paypal-button {
+  width: 100%;
+  min-height: 2.85rem;
+  padding: .55rem .8rem;
+  border: 1px solid #b49b69;
+  border-radius: .25rem;
+  font: 600 1.05rem/1.2 "Source Sans 3", system-ui, sans-serif;
+  opacity: 1;
+  background: #e8d8ae;
+  color: #4a3c29;
+  cursor: not-allowed;
+}
+
+.payment-status { margin-top: .45rem; color: #4c4439; }
+.terms-link { display: inline-block; margin-top: .8rem; text-underline-offset: .15em; }
+
+.pack-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 27vw, 22rem);
+  align-items: start;
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+  padding-block: clamp(1.5rem, 3vw, 2.5rem) 2rem;
+}
+
+.order-panel { grid-area: 1 / 2; }
+.pack-catalog { grid-area: 1 / 1; }
+.pack-scenarios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.pack-scenario { overflow: hidden; border: 1px solid #dfbf92; background: var(--ivory); color: var(--ink); }
+.pack-scenario img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+.pack-scenario div { padding: .9rem 1rem 1.1rem; }
+.pack-scenario h3 { margin-bottom: .4rem; font-size: 1.12rem; }
+.pack-scenario p { line-height: 1.4; }
+
+@media (max-width: 760px) {
+  .welcome-hero-image { width: 100%; height: clamp(14rem, 59vw, 27rem); object-position: 70% 50%; }
+  .welcome-hero::after {
+    height: clamp(14rem, 59vw, 27rem);
+    background: linear-gradient(0deg, #0c212d, transparent 44%);
+  }
+  .welcome-hero-inner {
+    min-height: auto;
+    padding-top: clamp(12rem, 50vw, 23rem);
+  }
+  .welcome-intro { max-width: 35rem; }
+  .welcome-intro h1 { max-width: none; }
+  .pack-content { grid-template-columns: minmax(0, 1fr); }
+  .order-panel, .pack-catalog { grid-area: auto; }
+}
+
+@media (max-width: 420px) {
+  .pack-scenarios { grid-template-columns: minmax(0, 1fr); }
+}

@@ -11,7 +11,7 @@ if (fs.existsSync(target)) throw new Error("The pilot directory must not already
 
 const staging = fs.mkdtempSync(path.join(path.dirname(target), ".midway-website-"));
 try {
-  for (const name of ["index.html", "policies.html", "styles.css", "site.js", "scenarios.js",
+  for (const name of ["index.html", "welcome-pack.html", "welcome-pack.css", "policies.html", "styles.css", "site.js", "scenarios.js",
     "cookie-preferences.js", "pilot-access.js", "assets"]) {
     fs.cpSync(path.join(source, name), path.join(staging, name), { recursive: true });
   }
