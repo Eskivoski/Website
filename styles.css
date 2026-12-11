@@ -298,8 +298,26 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   border-bottom: 1px solid #dfbf92;
 }
 .welcome-pack-scenarios .scenario-art img { display: block; }
-.welcome-pack-scenarios article > div:last-child { padding: 1rem; }
+.welcome-pack-scenarios article > div:last-child { padding: clamp(.75rem, 1.6vw, 1rem); }
+.welcome-pack-card-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+}
 .welcome-pack-scenarios h3 { overflow-wrap: anywhere; }
+.welcome-pack-demo {
+  min-height: 1.75rem;
+  padding: .2rem .55rem;
+  font-size: .75rem;
+}
+.welcome-pack-demo:focus-visible { outline-color: var(--ink); }
+.welcome-pack-demo:disabled {
+  border-color: #cdbb9e;
+  background: #eadbc3;
+  color: #5f5140;
+  text-shadow: none;
+}
 .welcome-pack-scenarios p, .welcome-pack-offer p, .welcome-pack-offer a { margin-top: .65rem; }
 .welcome-pack-offer {
   grid-area: offer;
