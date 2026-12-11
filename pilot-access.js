@@ -2,8 +2,10 @@ const modes = new Map([["demo", "Demo"], ["ai", "Against the computer"], ["pvp",
 const sides = new Map([["us", "United States"], ["jp", "Japan"]]);
 const phases = new Map([["setup", "Deployment"], ["play", "In progress"], ["end", "Finished"]]);
 
-async function request(base, path, { data, signal } = {}) {
-  const options = { credentials: "same-origin", cache: "no-store", signal };
+export async function request(base, path, { data, signal, timeoutMs = 10000 } = {}) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const options = { credentials: "same-origin", cache: "no-store",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
   if (data) Object.assign(options, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Midway": "1" },
@@ -14,22 +16,23 @@ async function request(base, path, { data, signal } = {}) {
   return response.json();
 }
 
-function gameEntry(base, game) {
+function gameEntry(base, game, embeddedGames) {
   if (typeof game?.id !== "string" || !/^[a-f0-9]{24}$/.test(game.id)) return [];
 
   const entry = document.createElement("li");
   const link = document.createElement("a");
   const date = Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "";
-  link.href = new URL(`partida/${game.id}`, base);
+  const url = new URL(`partida/${game.id}`, base);
+  link.href = embeddedGames ? "#play=" + encodeURIComponent(url.pathname) : url;
   link.textContent = [modes.get(game.mode) || "Midway", sides.get(game.side), phases.get(game.phase), date]
     .filter(Boolean).join(" · ");
   entry.append(link);
   return [entry];
 }
 
-function enableEmailForm(form, base, onSignIn) {
-  const email = form.querySelector("#pilot-email");
-  const code = form.querySelector("#pilot-code");
+export function enableEmailForm(form, base, onSignIn) {
+  const email = form.querySelector('input[type="email"]');
+  const code = form.querySelector('input[autocomplete="one-time-code"]');
   const submit = form.querySelector('[type="submit"]');
   const reset = form.querySelector("[data-pilot-reset]");
   const status = form.querySelector("[data-login-status]");
@@ -49,7 +52,7 @@ function enableEmailForm(form, base, onSignIn) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     submit.disabled = reset.disabled = true;
-    status.textContent = "";
+    status.textContent = awaitingCode ? "Verifying your code…" : "Requesting your code…";
     try {
       if (awaitingCode) {
         await request(base, "access/email/verify", { data: { email: email.value.trim(), token: code.value.trim() } });
@@ -63,9 +66,15 @@ function enableEmailForm(form, base, onSignIn) {
         code.focus();
       }
     } catch (error) {
-      status.textContent = error.status === 429 ? "Too many requests. Wait a moment and try again." :
-        awaitingCode ? "We couldn’t verify the code. Check it or start over." :
-          "We couldn’t send a code. Try again.";
+      if (error.status === 429 && !awaitingCode) {
+        showCode(true);
+        status.textContent = "Please wait before requesting another code. If you already received a code, enter it here.";
+        code.focus();
+      } else {
+        status.textContent = error.status === 429 ? "Too many verification attempts. Wait a minute before trying again." :
+          awaitingCode ? "We couldn’t verify the code. Check it or start over." :
+            "We couldn’t send a code. Try again.";
+      }
     } finally {
       submit.disabled = reset.disabled = false;
     }
@@ -78,22 +87,25 @@ function enableEmailForm(form, base, onSignIn) {
   });
 }
 
-export function enablePilotAccess(base, publicDemo, onSignedIn) {
+export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = false } = {}) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
+  const accountEmail = document.querySelector("[data-pilot-email]");
   if (!logout) return;
   const error = document.querySelector("[data-pilot-error]");
   const form = document.querySelector("#pilot-login");
   const playerAccess = document.querySelector("#player-access");
   const fallback = document.querySelector("[data-login-fallback]");
-  const panel = document.querySelector("#my-games");
+  const panel = document.querySelector("[data-profile-games]");
+  const profileSignIn = document.querySelector("[data-profile-sign-in]");
   const list = panel?.querySelector("[data-games-list]");
   const status = panel?.querySelector("[data-games-status]");
   const copies = [...document.querySelectorAll(publicDemo ? "[data-public-copy]" : "[data-pilot-copy]")]
     .map(node => [node, node.textContent]);
   const demo = document.querySelector("[data-midway-demo]");
   const originalDemoHref = demo?.getAttribute("href");
+  const gameAccess = panel?.querySelector("[data-game-access]");
   let pending;
 
   function showCopy(enabled) {
@@ -104,12 +116,18 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
     if (publicDemo && demo) demo.href = enabled ? new URL("demo", base) : originalDemoHref;
   }
 
-  function showAccount(signedIn) {
+  function showAccount(signedIn, email = "") {
     for (const control of login) control.hidden = signedIn;
     for (const control of account) control.hidden = !signedIn;
     if (form) form.hidden = true;
     if (playerAccess) playerAccess.hidden = signedIn;
     if (panel) panel.hidden = !signedIn;
+    if (profileSignIn) profileSignIn.hidden = signedIn;
+    if (gameAccess) gameAccess.hidden = true;
+    if (accountEmail) {
+      accountEmail.textContent = typeof email === "string" ? email : "";
+      accountEmail.hidden = !signedIn || !accountEmail.textContent;
+    }
     list?.replaceChildren();
   }
 
@@ -122,27 +140,41 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
     pending?.abort();
     pending = new AbortController();
     const { signal } = pending;
-    showAccount(false);
     showError("");
 
     try {
       const access = await request(base, "access", { signal });
       if (signal.aborted) return;
-      if (publicDemo && (access.publicDemo !== true || access.supabaseLogin !== true || access.pilotLogin !== false ||
-          !Array.isArray(access.modes) || access.modes.some(mode => mode !== "demo"))) {
+      const paymentsEnabled = access.publicPayments === true && access.publicDemo === false;
+      const demoOnly = access.publicDemo === true && !access.publicPayments;
+      if (publicDemo && (access.supabaseLogin !== true || access.pilotLogin !== false ||
+          (!paymentsEnabled && !demoOnly) || !Array.isArray(access.modes) ||
+          access.modes.some(mode => !modes.has(mode) || (demoOnly && mode !== "demo")))) {
+        showAccount(false);
         showCopy(false);
         return;
       }
       showCopy(true);
+      if (paymentsEnabled) {
+        for (const [node] of copies) {
+          if (node.dataset.subscriptionCopy) node.textContent = node.dataset.subscriptionCopy;
+        }
+      }
       if (!access.signedIn || !access.accountSession) {
-        if (form && access.supabaseLogin) {
+        showAccount(false);
+        if (form && access.supabaseLogin && !modalSignIn) {
           showForm();
           if (location.hash === "#player-access") form.querySelector("#pilot-email").focus({ preventScroll: true });
         } else if (!access.supabaseLogin) showError("Sign-in is unavailable in this pilot.");
-        return;
+        return access.supabaseLogin === true ? false : undefined;
       }
-      showAccount(true);
-      if (panel && location.hash === "#my-games") panel.scrollIntoView();
+      showAccount(true, modalSignIn ? access.accountEmail : "");
+      if (gameAccess && paymentsEnabled) {
+        gameAccess.textContent = access.modes.includes("ai") && access.modes.includes("pvp")
+          ? "Midway demo, AI and multiplayer are available."
+          : "Your account has access to the free Midway demo.";
+        gameAccess.hidden = false;
+      }
     } catch {
       if (!signal.aborted) {
         if (publicDemo) showCopy(false);
@@ -151,24 +183,26 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
       return;
     }
 
-    if (!panel) return;
+    if (!panel) return true;
     status.textContent = "Loading your games…";
     try {
       const { games } = await request(base, "partidas", { signal });
       if (signal.aborted) return;
-      const entries = games.flatMap(game => gameEntry(base, game));
+      const entries = games.flatMap(game => gameEntry(base, game, modalSignIn));
       list.replaceChildren(...entries);
       status.textContent = entries.length ? "" : "You don’t have any saved games yet.";
     } catch (error) {
       if (signal.aborted) return;
       if (error.status === 401) {
         showAccount(false);
-        if (form) showForm();
+        if (form && !modalSignIn) showForm();
         showError("Your session expired. Sign in again.");
+        return false;
       } else {
         status.textContent = "We couldn’t load your games. Refresh the page to try again.";
       }
     }
+    return true;
   }
 
   function showForm() {
@@ -178,10 +212,10 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
 
   if (form) enableEmailForm(form, base, async () => {
     await refresh();
-    if (!panel.hidden) {
+    if (panel && !panel.hidden) {
       onSignedIn();
       location.hash = "my-games";
-      panel.querySelector("h2").focus();
+      document.querySelector("#my-games-title").focus();
     }
   });
 
@@ -189,8 +223,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
     logout.disabled = true;
     try {
       await request(base, "access/email/logout", { data: {} });
+      document.querySelector("[data-demo-frame]")?.removeAttribute("src");
       await refresh();
-      if (location.hash === "#my-games") history.replaceState(null, "", "#player-access");
+      if (location.hash === "#my-games" || location.hash.startsWith("#play=")) location.hash = "scenarios-title";
       const email = form?.querySelector("#pilot-email");
       const focus = [email, login[0]].find(control => control?.getClientRects().length) ||
         document.querySelector(".menu-toggle");
@@ -209,5 +244,5 @@ export function enablePilotAccess(base, publicDemo, onSignedIn) {
   addEventListener("pageshow", event => {
     if (event.persisted) refresh();
   });
-  refresh();
+  return refresh;
 }

@@ -6,8 +6,8 @@
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
   <link rel="icon" href="assets/branding/favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="styles.css?v=branding-1">
-  <script type="module" src="site.js?v=signin-2"></script>
+  <link rel="stylesheet" href="styles.css?v=welcome-pack-uboat-1">
+  <script type="module" src="site.js?v=welcome-pack-uboat-1"></script>
   <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
@@ -21,7 +21,7 @@
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
         <a href="#scenarios-title">Scenarios</a>
-        <a href="welcome-pack.html">Welcome Pack</a>
+        <a href="#welcome-pack">Welcome Pack</a>
         <div id="player-access">
           <a class="outline-button" href="#player-access" data-pilot-login>Sign In</a>
           <p data-login-fallback role="status">Sign-in is unavailable. You can play the Midway demo without an account.</p>
@@ -37,58 +37,105 @@
         </div>
         <a href="#my-games" data-pilot-account hidden>My Games</a>
         <button class="outline-button" type="button" data-pilot-logout data-pilot-account hidden>Sign Out</button>
+        <span class="account-email" data-pilot-email hidden></span>
         <span data-pilot-error role="status" hidden></span>
       </nav>
     </div>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <section class="hero" aria-labelledby="home-title">
-      <div class="page-width hero-layout">
-        <div class="hero-copy">
-          <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
-          <a class="button hero-button" href="#scenarios-title">Explore</a>
-          <p data-pilot-copy="Sign in to play the Midway pilot and return to your saved games.">Battles all around the history</p>
+    <div data-home-view>
+      <section class="hero" aria-labelledby="home-title">
+        <div class="page-width hero-layout">
+          <div class="hero-copy">
+            <h1 id="home-title">Historical strategy<br class="hero-break"> in your browser</h1>
+            <a class="button hero-button" href="#scenarios-title">Explore</a>
+            <p data-pilot-copy="Sign in to play the Midway pilot and return to your saved games." data-public-copy="Sign in to play the free Midway demo and return to your saved games." data-subscription-copy="Sign in to play Midway and return to your saved games.">Battles all around the history</p>
+          </div>
         </div>
+      </section>
+
+      <div class="page-width main-layout">
+        <section aria-labelledby="scenarios-title">
+          <div class="section-title">
+            <h2 id="scenarios-title">Scenarios</h2>
+          </div>
+          <div class="scenario-grid" id="scenario-grid"></div>
+          <noscript><p>Enable JavaScript to view the scenario catalog.</p></noscript>
+        </section>
+
+        <section class="pack" aria-labelledby="pack-title">
+          <img class="pack-art" src="assets/artwork/access-pack-binoculars.png" alt="" width="1536" height="1024" loading="lazy" decoding="async">
+          <div class="pack-copy">
+            <h2 id="pack-title">Welcome Pack</h2>
+            <p>Full Access Subscription</p>
+            <a class="button pack-button" href="#welcome-pack">View the Pack</a>
+          </div>
+          <img class="pack-scenario-art" src="assets/artwork/cards/scenario-midway-443.png" alt="" width="443" height="246" loading="lazy" decoding="async">
+        </section>
+
       </div>
+    </div>
+
+    <section id="welcome-pack" aria-labelledby="welcome-pack-title" hidden>
+      <header class="welcome-pack-hero">
+        <div class="page-width">
+          <h1 id="welcome-pack-title" tabindex="-1">Welcome Pack</h1>
+          <p>Scout the Pacific, cross the North African desert, defend Britain’s skies and navigate the winter roads of the Ardennes.</p>
+          <div class="welcome-pack-actions">
+            <a class="button" href="#welcome-pack-subscribe">Subscribe</a>
+            <a class="outline-button" href="#midway-demo">Try the Midway Demo</a>
+          </div>
+        </div>
+      </header>
+      <div class="page-width welcome-pack-layout">
+        <section aria-labelledby="pack-scenarios-title">
+          <div class="section-title"><h2 id="pack-scenarios-title">What’s included</h2></div>
+          <div class="welcome-pack-scenarios" data-pack-scenarios></div>
+        </section>
+        <aside class="welcome-pack-offer" aria-labelledby="pack-offer-title">
+          <h2 id="pack-offer-title" tabindex="-1">Your pack</h2>
+          <ul class="welcome-pack-features">
+            <li>Historical strategy scenarios in your browser</li>
+            <li>Access linked to your verified player profile</li>
+          </ul>
+          <p data-pack-availability role="status">Subscriptions are currently unavailable.</p>
+          <div data-pack-purchase hidden>
+            <p data-pack-price></p>
+            <p data-pack-included></p>
+            <p data-pack-seller></p>
+            <p>Requires internet access, a browser with JavaScript and a verified email address.</p>
+            <button type="button" class="button pack-button" data-pack-buy>Subscribe with PayPal</button>
+          </div>
+          <p data-pack-status role="status" hidden></p>
+          <a href="policies.html#purchase-terms">Purchase and Renewal Terms</a>
+        </aside>
+      </div>
+      <div class="page-width welcome-pack-back"><a href="#pack-title">Back to the Welcome Pack overview</a></div>
     </section>
 
-    <div class="page-width main-layout">
-      <section aria-labelledby="scenarios-title">
-        <div class="section-title">
-          <h2 id="scenarios-title">Scenarios</h2>
-        </div>
-        <div class="scenario-grid" id="scenario-grid"></div>
-        <noscript><p>Enable JavaScript to view the scenario catalog.</p></noscript>
-      </section>
-
-      <section class="pack" aria-labelledby="pack-title">
-        <img class="pack-art" src="assets/artwork/access-pack-binoculars.png" alt="" width="1536" height="1024" loading="lazy" decoding="async">
-        <div class="pack-copy">
-          <h2 id="pack-title">Welcome Pack</h2>
-          <p>Full Access - Extended Subscription</p>
-          <a class="button pack-button" href="welcome-pack.html">View the Pack</a>
-        </div>
-        <img class="pack-scenario-art" src="assets/artwork/cards/scenario-midway-443.png" alt="" width="443" height="246" loading="lazy" decoding="async">
-      </section>
-
-      <section class="preview-notice" id="my-games" aria-labelledby="my-games-title" hidden>
-        <h2 id="my-games-title" tabindex="-1">My Games</h2>
+    <section class="page-width main-layout" id="my-games" aria-labelledby="my-games-title" hidden>
+      <header class="section-title">
+        <h1 id="my-games-title" tabindex="-1">My Games</h1>
+      </header>
+      <p data-profile-sign-in><a href="#player-access">Sign in</a> to see your saved games.</p>
+      <div data-profile-games hidden>
+        <p data-game-access hidden></p>
         <p data-games-status role="status"></p>
         <ul data-games-list></ul>
-      </section>
+      </div>
+      <div><a class="button" href="#scenarios-title">Browse Scenarios</a></div>
+    </section>
 
-    </div>
+    <section class="demo-view" id="midway-demo" aria-labelledby="demo-title" hidden>
+      <div class="page-width demo-toolbar">
+        <h2 id="demo-title" tabindex="-1">Play</h2>
+        <a class="outline-button" href="#scenarios-title">Back to Scenarios</a>
+      </div>
+      <!-- Change data-demo-src to wherever this site serves the playable build. -->
+      <iframe title="Midway playable demo" data-demo-frame data-demo-src="/proyectos/midway/"></iframe>
+    </section>
   </main>
-
-  <section class="demo-view" id="midway-demo" role="main" aria-labelledby="demo-title" hidden>
-    <div class="page-width demo-toolbar">
-      <h2 id="demo-title" tabindex="-1">Midway Demo</h2>
-      <a class="outline-button" href="#scenarios-title">Back to Scenarios</a>
-    </div>
-    <!-- Change data-demo-src to wherever this site serves the playable build. -->
-    <iframe title="Midway playable demo" data-demo-frame data-demo-src="/proyectos/midway/"></iframe>
-  </section>
 
   <footer class="site-footer">
     <nav class="page-width footer-nav" aria-label="Policies and preferences">
@@ -115,16 +162,39 @@
   </dialog>
 
 
+  <dialog class="play-login" aria-labelledby="play-login-title" aria-describedby="play-login-description" data-play-login>
+    <div class="brand">
+      <img class="play-login-emblem" src="assets/branding/eskivoski-1024.webp" width="60" height="60" alt="">
+      <span class="wordmark">Eskivoski Games</span>
+    </div>
+    <h2 id="play-login-title">Sign in</h2>
+    <p id="play-login-description">Use your email to receive a one-time code.</p>
+    <form class="play-login-form">
+      <input type="email" aria-label="Email" placeholder="Email address" autocomplete="email" required maxlength="254" autofocus>
+      <input type="text" aria-label="One-time code" placeholder="One-time code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" hidden disabled>
+      <div class="play-login-actions">
+        <button type="submit" class="button">Sign In</button>
+        <button type="button" class="outline-button" data-pilot-reset aria-label="Change email" title="Change email" hidden>
+          <span aria-hidden="true">&#x21BB;</span>
+        </button>
+      </div>
+      <p data-login-status role="status"></p>
+    </form>
+    <form method="dialog" class="play-login-close"><button type="submit" class="outline-button" aria-label="Close sign-in">×</button></form>
+  </dialog>
+
   <template id="scenario-card">
     <article class="scenario-card">
       <div class="scenario-art" aria-hidden="true"></div>
       <div class="scenario-copy">
         <h3></h3>
         <div class="scenario-actions">
-          <a class="button" href="#player-access">Play</a>
+          <a class="button" href="#player-access" data-scenario-demo>Play</a>
+          <button type="button" class="button" data-scenario-play hidden>Play</button>
           <a class="button" data-scenario-link>View Scenario</a>
         </div>
         <p class="scenario-details" hidden></p>
+        <p class="scenario-play-status" role="status" hidden></p>
       </div>
     </article>
   </template>

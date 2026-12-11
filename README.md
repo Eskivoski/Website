@@ -22,7 +22,7 @@ Stage the Website on a new path and set `MIDWAY_WEBSITE_PREVIEW_DIR` on the Supa
 node scripts/stage-midway-pilot.cjs /path/to/new-pilot-website
 ```
 
-Open `/web/` on the pilot origin, including its base path if configured. Sign In sends an email code for both new and returning players. After signing in, My Games lists the signed-in player's Midway rooms. The Midway card opens the pilot lobby. Core checks account, seat and scenario permissions. An ordinary static preview keeps the account notice.
+Open `/web/` on the pilot origin, including its base path if configured. Sign In sends an email code for both new and returning players. After signing in, My Games lists the signed-in player's Midway rooms. The Midway card opens the pilot lobby. To enable the Play flow in an isolated preview, export `scenarioPlay = true` from `pilot-settings.js` alongside `midwayPilot = true`. Set each connected scenario’s `id` to its canonical Library ID and `launchBase` to its service path relative to the pilot game base. The service must return the same `scenarioId` in `api/access` and expose the existing email sign-in routes. The Play button rechecks the verified session and opens the demo or full lobby according to the response. Core checks account, seat and scenario permissions. An ordinary static preview keeps the account notice.
 
 ## Public Midway demo accounts
 
