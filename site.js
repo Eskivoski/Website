@@ -9,13 +9,6 @@ const gameBase = pilotBase || publicBase;
 const dialog = document.querySelector("[data-play-login]");
 const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : publicBase));
 
-const packPlay = document.querySelector("[data-pack-play]");
-if (packPlay && playEnabled) {
-  const status = document.querySelector("[data-pack-play-status]");
-  packPlay.disabled = false;
-  packPlay.addEventListener("click", () => startScenario(packPlay.dataset.packPlay, packPlay, status));
-}
-
 const catalog = document.querySelector("#scenario-grid");
 const cardTemplate = document.querySelector("#scenario-card");
 if (catalog && cardTemplate) {
@@ -81,9 +74,23 @@ if (catalog && cardTemplate) {
       const packCard = document.createElement("article");
       packCard.dataset.packScenario = scenario.id ?? "";
       const copy = document.createElement("div");
+      const titleRow = document.createElement("div");
+      titleRow.className = "welcome-pack-card-title";
+      const demo = document.createElement("button");
+      demo.type = "button";
+      demo.className = "button welcome-pack-demo";
+      demo.textContent = "Demo";
+      demo.setAttribute("aria-label", `Demo: ${scenario.title}`);
+      demo.disabled = !(playEnabled && scenario.id && scenario.launchBase);
+      const status = document.createElement("p");
+      status.className = "scenario-play-status";
+      status.setAttribute("role", "status");
+      status.hidden = true;
+      if (!demo.disabled) demo.addEventListener("click", () => startScenario(scenario.id, demo, status));
       const description = document.createElement("p");
       description.textContent = scenario.summary;
-      copy.append(heading.cloneNode(true), description);
+      titleRow.append(heading.cloneNode(true), demo);
+      copy.append(titleRow, description, status);
       packCard.append(art.cloneNode(true), copy);
       packScenarios.append(packCard);
     }
