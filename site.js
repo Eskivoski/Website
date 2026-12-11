@@ -1,10 +1,14 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, request } from "./pilot-access.js?v=welcome-pack-2";
+import { enableEmailForm, enablePilotAccess, request } from "./pilot-access.js?v=scenario-routes-1";
+import { scenarioRoutes, destination, matchesService, canLaunch } from "./scenario-routes.js";
 import * as midwaySettings from "./pilot-settings.js?v=public-1";
 
 const pilotBase = midwaySettings.midwayPilot ? new URL("../", location.href) : null;
 const publicBase = midwaySettings.publicMidwayOrigin === location.origin ? new URL("/play/midway/", location.origin) : null;
 const gameBase = pilotBase || publicBase;
+const routes = gameBase && scenarioRoutes(scenarios, gameBase);
+let navigationId = 0;
+let approvedLaunch;
 
 const dialog = document.querySelector("[data-play-login]");
 const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : publicBase));
@@ -81,12 +85,12 @@ if (catalog && cardTemplate) {
       demo.className = "button welcome-pack-demo";
       demo.textContent = "Demo";
       demo.setAttribute("aria-label", `Demo: ${scenario.title}`);
-      demo.disabled = !(playEnabled && scenario.id && scenario.launchBase);
+      demo.disabled = !(playEnabled && routes.get(scenario.id));
       const status = document.createElement("p");
       status.className = "scenario-play-status";
       status.setAttribute("role", "status");
       status.hidden = true;
-      if (!demo.disabled) demo.addEventListener("click", () => startScenario(scenario.id, demo, status));
+      if (!demo.disabled) demo.addEventListener("click", () => startScenario(scenario.id, demo, status, true));
       const description = document.createElement("p");
       description.textContent = scenario.summary;
       titleRow.append(heading.cloneNode(true), demo);
@@ -157,27 +161,54 @@ if (demoView) {
   const frame = demoView.querySelector("[data-demo-frame]");
   const title = demoView.querySelector("h2");
 
-  function gameFromHash() {
-    if (!playEnabled || !location.hash.startsWith("#play=")) return null;
+  const routeStatus = demoView.querySelector("[data-route-status]");
+
+  async function reopen(game, current) {
+    routeStatus.hidden = false;
+    routeStatus.textContent = "Checking access…";
     try {
-      const path = decodeURIComponent(location.hash.slice(6));
-      const game = new URL(path, location.origin);
-      if (game.origin !== location.origin || game.pathname !== path || game.search || game.hash) return null;
-      return scenarios.some(scenario => {
-        if (!scenario.launchBase) return false;
-        const base = new URL(scenario.launchBase, gameBase);
-        if (base.origin !== location.origin || !path.startsWith(base.pathname)) return false;
-        return /^(?:demo|partida\/[a-f0-9]{24})?$/.test(path.slice(base.pathname.length));
-      }) ? game : null;
-    } catch {
-      return null;
+      const access = await scenarioAccess(game.route);
+      if (current !== navigationId) return;
+      if (!matchesService(game.route, access, publicBase) || access.supabaseLogin !== true) {
+        routeStatus.textContent = "The game service does not match this scenario.";
+        return;
+      }
+      if (!verified(access)) {
+        routeStatus.textContent = "Sign in to open this game.";
+        showSignIn(game.route.base, routeStatus.textContent, async () => {
+          const signedIn = await refreshAccess();
+          if (current !== navigationId) return;
+          if (signedIn) showCurrentView();
+          else routeStatus.textContent = "We couldn’t verify your session. Sign in again.";
+        });
+        return;
+      }
+      // A sponsored guest can return without permission to create a multiplayer room.
+      let allowed = canLaunch(access, game.suffix);
+      if (game.suffix.startsWith("partida/")) {
+        const { games } = await request(gameBase, "partidas");
+        if (current !== navigationId) return;
+        allowed = games.some(row => routes.room(row)?.hash === game.hash);
+      }
+      if (!allowed) {
+        routeStatus.textContent = "This game is unavailable for your account.";
+        return;
+      }
+      routeStatus.hidden = true;
+      frame.src = game.url.href;
+    } catch (error) {
+      if (current === navigationId) routeStatus.textContent = error.status === 409
+        ? "This saved game requires a different scenario revision." : "We couldn’t verify access to this game.";
     }
   }
 
   function showCurrentView() {
-    const game = gameFromHash();
+    const current = ++navigationId;
+    const game = playEnabled ? routes.fromHash(location.hash) : null;
+    const approved = approvedLaunch === location.hash;
+    approvedLaunch = null;
     const legacyDemo = location.hash === "#midway-demo";
-    const frameSource = game?.href || (legacyDemo
+    const frameSource = game?.url.href || (legacyDemo
       ? gameBase ? new URL("demo", gameBase).href : frame.dataset.demoSrc
       : null);
     const showProfile = location.hash === "#my-games";
@@ -190,8 +221,12 @@ if (demoView) {
     if (welcomePack) welcomePack.hidden = !showPack;
     profile.hidden = !showProfile;
     demoView.hidden = !frameSource;
+    routeStatus.hidden = true;
+    frame.removeAttribute("src");
     if (frameSource) {
-      if (frame.getAttribute("src") !== frameSource) frame.src = frameSource;
+      frame.title = game ? game.route.title + " game" : "Midway playable demo";
+      if (game && !approved) reopen(game, current);
+      else frame.src = frameSource;
       title.focus();
     } else if (showProfile) {
       content.scrollTop = 0;
@@ -220,7 +255,7 @@ if (demoView) {
 }
 
 const refreshAccess = gameBase
-  ? enablePilotAccess(gameBase, !pilotBase, () => setMenuOpen(false), { modalSignIn: playEnabled })
+  ? enablePilotAccess(gameBase, !pilotBase, () => setMenuOpen(false), { modalSignIn: playEnabled, routes })
   : null;
 const signInTemplate = dialog?.querySelector(".play-login-form").cloneNode(true);
 
@@ -266,7 +301,7 @@ if (gameBase && document.querySelector("[data-pack-purchase]")) {
     try {
       const available = await request(gameBase, "welcome-pack/offer");
       const included = new Set(available.scenarios.map(item => item.id));
-      if (![...included].every(id => scenarios.some(scenario => scenario.id === id && scenario.launchBase))) {
+      if (![...included].every(id => routes.get(id))) {
         return;
       }
       const formatted = new Intl.NumberFormat(document.documentElement.lang, {
@@ -397,48 +432,60 @@ if (gameBase && legalSeller) {
   }).catch(() => {});
 }
 
-async function startScenario(scenarioId, button, status) {
+function scenarioAccess(route) {
+  return request(route.base, "access?" + new URLSearchParams({ scenarioId: route.id }));
+}
+
+function verified(access) {
+  return access.signedIn === true && access.accountSession === true;
+}
+
+async function startScenario(scenarioId, button, status, demoOnly = false) {
+  const current = ++navigationId;
   button.disabled = true;
   status.hidden = false;
   status.textContent = "Checking access…";
   try {
-    const scenario = scenarioId && scenarios.find(item => item.id === scenarioId);
-    if (!scenario?.launchBase) {
+    const route = routes.get(scenarioId);
+    if (!route) {
       status.textContent = "This scenario is not available to play yet.";
       return;
     }
-    const base = new URL(scenario.launchBase, gameBase);
-    if (base.origin !== location.origin || !base.pathname.endsWith("/") || base.search || base.hash) {
-      throw new Error("Invalid scenario launch path");
-    }
-    const access = await request(base, "access?" + new URLSearchParams({ scenarioId }));
-    // The existing public Midway demo reports its mode without a scenario ID.
-    const publicMidwayDemo = base.href === publicBase?.href && scenario.demoId === "midway-demo" &&
-      access.publicDemo === true && !access.publicPayments && access.scenarioId === undefined;
-    if (access.scenarioId !== scenarioId && !publicMidwayDemo) {
+    const access = await scenarioAccess(route);
+    if (current !== navigationId) return;
+    if (!matchesService(route, access, publicBase)) {
       status.textContent = "The game service does not match this scenario.";
       return;
     }
     if (access.supabaseLogin !== true) throw new Error("Scenario sign-in unavailable");
-    if (access.signedIn !== true || access.accountSession !== true) {
+    if (!verified(access)) {
       status.hidden = true;
-      showSignIn(base, "Sign in with your email to play " + scenario.title + ".", openVerifiedProfile);
+      showSignIn(route.base, "Sign in with your email to play " + route.title + ".", async () => {
+        const signedIn = await refreshAccess();
+        if (current !== navigationId) return;
+        if (!signedIn) {
+          status.hidden = false;
+          status.textContent = "We couldn’t verify your session. Sign in again.";
+          return;
+        }
+        await startScenario(scenarioId, button, status, demoOnly);
+      });
       return;
     }
-    const available = Array.isArray(access.modes) ? access.modes : [];
-    const destination = available.includes("ai") || available.includes("pvp") ? base :
-      available.includes("demo") ? new URL("demo", base) : null;
-    if (!destination) {
+    const suffix = !demoOnly && canLaunch(access, "") ? "" : "demo";
+    if (!canLaunch(access, suffix)) {
       status.textContent = "Your account cannot access this scenario.";
       return;
     }
     status.hidden = true;
     status.textContent = "";
-    location.hash = "play=" + encodeURIComponent(destination.pathname);
+    approvedLaunch = destination(route, suffix).hash;
+    location.hash = approvedLaunch;
   } catch (error) {
     status.textContent = error.status === 404 ? "This scenario is not available to play yet." :
       "We couldn’t verify access to this scenario. Try again.";
   } finally {
+    if (current !== navigationId) status.hidden = true;
     button.disabled = false;
   }
 }
@@ -453,6 +500,10 @@ async function openVerifiedProfile() {
 }
 
 if (playEnabled) {
+  document.querySelector("[data-pilot-logout]").addEventListener("click", () => {
+    ++navigationId;
+    approvedLaunch = null;
+  });
   let accountCheck;
   function checkAccount() {
     accountCheck ??= refreshAccess().finally(() => { accountCheck = null; });
