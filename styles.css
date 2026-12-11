@@ -275,21 +275,36 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 .welcome-pack-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
+  grid-template-areas: "heading ." "scenarios offer";
   align-items: start;
-  gap: clamp(1rem, 4vw, 2.5rem);
+  gap: .95rem clamp(1rem, 4vw, 2.5rem);
   padding-block: 2rem;
 }
-.welcome-pack-scenarios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.welcome-pack-layout > .section-title { grid-area: heading; margin-bottom: 0; }
+.welcome-pack-scenarios {
+  grid-area: scenarios;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
 .welcome-pack-scenarios article, .welcome-pack-offer {
+  border: 1px solid #dfbf92;
   background: var(--ivory);
   color: var(--ink);
 }
-.welcome-pack-scenarios .scenario-art img { display: block; width: 100%; height: auto; }
-.welcome-pack-scenarios article > div:last-child, .welcome-pack-offer { padding: 1rem; }
+.welcome-pack-scenarios .scenario-art {
+  min-height: 0;
+  aspect-ratio: 443 / 246;
+  border-bottom: 1px solid #dfbf92;
+}
+.welcome-pack-scenarios .scenario-art img { display: block; }
+.welcome-pack-scenarios article > div:last-child { padding: 1rem; }
+.welcome-pack-scenarios h3 { overflow-wrap: anywhere; }
 .welcome-pack-scenarios p, .welcome-pack-offer p, .welcome-pack-offer a { margin-top: .65rem; }
 .welcome-pack-offer {
-  border: 1px solid #dfbf92;
-  border-top: 3px solid #b4773d;
+  grid-area: offer;
+  border-top-width: 3px;
+  border-top-color: #b4773d;
   padding: clamp(1.1rem, 3vw, 1.75rem);
 }
 .welcome-pack-features { padding-left: 1.1em; margin: .85rem 0; }
@@ -297,7 +312,6 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 [data-pack-price] { font-weight: 700; }
 [data-pack-buy] { width: 100%; }
 .welcome-pack-offer a { display: inline-block; }
-.welcome-pack-back { padding-bottom: 2rem; }
 
 @media (max-width: 760px) {
   .welcome-pack-hero {
@@ -307,8 +321,10 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
       url("assets/artwork/welcome-pack-generals-map-table-wide.jpg") center top / 100% auto no-repeat #0c212d;
   }
   .welcome-pack-hero h1 { max-width: none; }
-  .welcome-pack-layout { grid-template-columns: minmax(0, 1fr); }
-  .welcome-pack-offer { grid-row: 1; }
+  .welcome-pack-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "scenarios" "offer";
+  }
   .welcome-pack-scenarios { grid-template-columns: minmax(0, 1fr); }
 }
 
