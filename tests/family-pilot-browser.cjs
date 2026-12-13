@@ -495,6 +495,45 @@ test("a sign-out in another tab clears saved links and unloads the embedded game
     .evaluate(node => node === document.activeElement), true);
 });
 
+for (const [scenario, prefix, title] of [[midway, "", "Midway"], [britain, "/britain", "Battle of Britain"]]) {
+  test(`a visible ${title} lobby offers sign-in and resumes the same route after peer sign-out`, async t => {
+    const base = "/test/pilot";
+    const { page, state, expectFrame, navigate, frame } = await pilot(t, { directory: "historical", base });
+    const target = base + prefix + "/?scenarioId=" + scenario.id;
+    state.games = [midwayRoom, britainRoom];
+    const account = await page.context().newPage();
+    await account.goto(page.url() + "#my-games");
+    const logout = account.getByRole("button", { name: "Sign Out" });
+    await logout.waitFor();
+    await navigate(bookmark(target));
+    await expectFrame(target);
+
+    await page.bringToFront();
+    await logout.evaluate(button => button.click());
+    const dialog = page.getByRole("dialog", { name: "Sign in" });
+    const email = dialog.getByRole("textbox", { name: "Email" });
+    await email.waitFor();
+    assert.equal(new URL(page.url()).hash, bookmark(target));
+    assert.equal(await frame.getAttribute("src"), null);
+    assert.equal(await frame.isHidden(), true);
+    assert.equal(await page.locator("[data-games-list] a").count(), 0);
+    assert.equal(await email.evaluate(node => node === document.activeElement), true);
+
+    const lobbyAccess = new URL(base + prefix + "/api/access?scenarioId=" + scenario.id, page.url()).href;
+    await email.fill("luna@example.test");
+    await dialog.getByRole("button", { name: "Sign In" }).click();
+    await dialog.getByRole("textbox", { name: "One-time code" }).fill("123456");
+    const [access] = await Promise.all([
+      page.waitForResponse(response => response.url() === lobbyAccess),
+      dialog.getByRole("button", { name: "Verify Code" }).click()
+    ]);
+    assert.equal((await access.json()).accountSession, true);
+    await dialog.waitFor({ state: "hidden" });
+    await expectFrame(target);
+    assert.deepEqual(state.frames, [target, target]);
+  });
+}
+
 test("a peer sign-out invalidates pending room and list responses", { timeout: 20000 }, async t => {
   const base = "/test/pilot";
   const { page, state, navigate, frame } = await pilot(t, { directory: "historical", base });
