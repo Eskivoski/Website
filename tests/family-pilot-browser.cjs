@@ -91,6 +91,7 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
     const modes = circuitPath ? state.circuitModes : ["ai", "demo"];
     if (relative.includes("/api/")) {
       state.requests.push({ path: relative + url.search, method: req.method, view: req.headers["x-midway-view"] });
+      if (req.headers["x-midway"] !== "1") return json(403, { error: "header" });
       if (selected !== null && selected !== scenario.id) return json(404, { error: "scenario" });
       if (relative.endsWith("/api/access")) {
         return json(200, {
@@ -100,7 +101,6 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
         }, state.signedIn ? { "X-Midway-View": state.view } : {});
       }
       if (req.method === "POST") {
-        if (req.headers["x-midway"] !== "1") return json(403, { error: "header" });
         let body = "";
         for await (const chunk of req) body += chunk;
         const data = JSON.parse(body);
@@ -138,7 +138,7 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
     if (relative.endsWith("/demo")) return res.end("<p>Test demo</p>");
     res.end(`<button id="create">Create test room</button><script>
       document.querySelector("#create").onclick = async () => {
-        const checked = await fetch("${api}access?scenarioId=${scenario.id}");
+        const checked = await fetch("${api}access?scenarioId=${scenario.id}", { headers: { "X-Midway": "1" } });
         const response = await fetch("${api}partidas?scenarioId=${scenario.id}", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Midway": "1",

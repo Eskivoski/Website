@@ -7,15 +7,15 @@ const viewHeader = "X-Midway-View";
 
 async function pilotFetch(base, path, { data, signal, timeoutMs = 10000, viewTag } = {}) {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const headers = {};
+  const headers = { "X-Midway": "1" };
   const options = { credentials: "same-origin", cache: "no-store", redirect: "error", headers,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
   if (viewTag) headers[viewHeader] = viewTag;
-  if (data) Object.assign(options, {
-    method: "POST",
-    body: JSON.stringify(data)
-  });
-  if (data) Object.assign(headers, { "Content-Type": "application/json", "X-Midway": "1" });
+  if (data) {
+    options.method = "POST";
+    options.body = JSON.stringify(data);
+    headers["Content-Type"] = "application/json";
+  }
   const response = await fetch(new URL(`api/${path}`, base), options);
   if (!response.ok) throw Object.assign(new Error("Pilot request failed"), { status: response.status });
   return response;
