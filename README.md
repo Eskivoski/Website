@@ -39,6 +39,26 @@ node --test tests/scenario-routes.test.mjs
 node --test tests/scenario-browser.cjs
 ```
 
+## Local two-family pilot
+
+From the Website checkout, stage a copy into a new directory outside the checkout. The parent directory must already exist. Use the resulting directory after the command succeeds.
+
+```sh
+node scripts/stage-family-pilot.cjs NEW_DIRECTORY
+```
+
+Set Core's `MIDWAY_WEBSITE_PREVIEW_DIR` to the generated directory and open `/pilot/web/` on the same loopback origin as Core. `/pilot` is the example `PUBLIC_BASE_PATH`. The Website derives the account and game paths from the location of `web/`, so other account bases work the same way.
+
+Use the Core circuit pilot server (T05H) and circuit client (T05I), the Midway Library, and Core's fictional `tests/fixtures/t05a` Library. Configure `SCENARIO_CATALOG_FILE` with `midway-1942` at `./` and `t05a-circuit` at `circuit/` with the fixture as its `libraryDir`. Set `CIRCUIT_PILOT_PLAYERS_FILE` in Core with the two test account bindings for `luna` and `sol`, and grant those accounts access to the circuit in Core's authorization store. Use Core's loopback email authentication fixture. Keep account bindings and authorization files outside the Website directory.
+
+The generated homepage adds the fictional Glider Circuit card alongside the regular cards. It has no Welcome Pack demo. To enter the circuit lobby or reopen a circuit room, Website requires a verified account and a matching `api/access?scenarioId=t05a-circuit` response that includes `local`. Re-entry also requires the circuit and room pair in the account's `GET api/partidas` response. Core uses the signed-in account to select the seat and authorizes room creation and access independently. The Website sends Core's `X-Midway-View` back on the account list request when the service provides it, to bind the list to the session already checked.
+
+The following command stages fresh copies and tests them in Chrome on loopback using a simulated Core HTTP service. Use the same Node, Playwright and Chrome configuration as the existing browser suite.
+
+```sh
+node --test tests/family-pilot-browser.cjs
+```
+
 ## Public Midway demo accounts
 
 The public Website looks for Midway under `/play/midway/` on `https://eskivoski.infotec.cc`. Deploy a separate Core service on that path with email authentication and the public demo restriction enabled. Website offers signup and saved demos only when the service reports email authentication, the server-side demo restriction and no pilot reference login. A missing or incompatible service leaves the existing catalog and account notice available.
