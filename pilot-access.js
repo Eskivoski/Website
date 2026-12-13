@@ -1,19 +1,34 @@
 const modes = new Map([["demo", "Demo"], ["ai", "Against the computer"], ["pvp", "Multiplayer"]]);
 const sides = new Map([["us", "United States"], ["jp", "Japan"]]);
 const phases = new Map([["setup", "Deployment"], ["play", "In progress"], ["end", "Finished"]]);
+const circuitSeats = new Map([["luna", "Luna"], ["sol", "Sol"]]);
+const circuitPhases = new Map([["play", "In progress"], ["finished", "Finished"]]);
+const viewHeader = "X-Midway-View";
 
-export async function request(base, path, { data, signal, timeoutMs = 10000 } = {}) {
+async function pilotFetch(base, path, { data, signal, timeoutMs = 10000, viewTag } = {}) {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const options = { credentials: "same-origin", cache: "no-store", redirect: "error",
+  const headers = {};
+  const options = { credentials: "same-origin", cache: "no-store", redirect: "error", headers,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
+  if (viewTag) headers[viewHeader] = viewTag;
   if (data) Object.assign(options, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Midway": "1" },
     body: JSON.stringify(data)
   });
+  if (data) Object.assign(headers, { "Content-Type": "application/json", "X-Midway": "1" });
   const response = await fetch(new URL(`api/${path}`, base), options);
   if (!response.ok) throw Object.assign(new Error("Pilot request failed"), { status: response.status });
-  return response.json();
+  return response;
+}
+
+export async function request(base, path, options) {
+  return (await pilotFetch(base, path, options)).json();
+}
+
+export async function requestAccess(base, { scenarioId, signal } = {}) {
+  const path = scenarioId ? "access?" + new URLSearchParams({ scenarioId }) : "access";
+  const response = await pilotFetch(base, path, { signal });
+  return { access: await response.json(), viewTag: response.headers.get(viewHeader) };
 }
 
 function gameEntry(routes, game, embeddedGames) {
@@ -24,9 +39,11 @@ function gameEntry(routes, game, embeddedGames) {
   const link = document.createElement("a");
   const date = Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "";
   link.href = embeddedGames ? target.hash : target.url;
-  const side = target.route.id === "midway-1942" ? sides.get(game.side) : game.side;
-  link.textContent = [target.route.title, modes.get(game.mode), side, phases.get(game.phase), date]
-    .filter(Boolean).join(" · ");
+  const labels = target.route.localOnly
+    ? ["Local circuit", circuitSeats.get(game.side), circuitPhases.get(game.phase)]
+    : [modes.get(game.mode), target.route.id === "midway-1942" ? sides.get(game.side) : game.side,
+      phases.get(game.phase)];
+  link.textContent = [target.route.title, ...labels, date].filter(Boolean).join(" · ");
   entry.append(link);
   return [entry];
 }
@@ -88,7 +105,7 @@ export function enableEmailForm(form, base, onSignIn) {
   });
 }
 
-export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = false, routes }) {
+export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = false, familyPilot = false, routes }) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
@@ -112,7 +129,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
   function showCopy(enabled) {
     if (fallback) fallback.hidden = enabled;
     for (const [node, original] of copies) {
-      node.textContent = enabled ? node.dataset[publicDemo ? "publicCopy" : "pilotCopy"] : original;
+      const copyKey = publicDemo ? "publicCopy" : "pilotCopy";
+      const copy = (familyPilot && node.dataset.familyPilotCopy) || node.dataset[copyKey];
+      node.textContent = enabled ? copy : original;
     }
     if (publicDemo && demo) demo.href = enabled ? new URL("demo", base) : originalDemoHref;
   }
@@ -143,8 +162,11 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     const { signal } = pending;
     showError("");
 
+    let viewTag;
     try {
-      const access = await request(base, "access", { signal });
+      const current = await requestAccess(base, { signal });
+      const { access } = current;
+      viewTag = current.viewTag;
       if (signal.aborted) return;
       const paymentsEnabled = access.publicPayments === true && access.publicDemo === false;
       const demoOnly = access.publicDemo === true && !access.publicPayments;
@@ -156,7 +178,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
         return;
       }
       showCopy(true);
-      if (paymentsEnabled) {
+      if (paymentsEnabled && !familyPilot) {
         for (const [node] of copies) {
           if (node.dataset.subscriptionCopy) node.textContent = node.dataset.subscriptionCopy;
         }
@@ -188,7 +210,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     if (!panel) return true;
     status.textContent = "Loading your games…";
     try {
-      const { games } = await request(base, "partidas", { signal });
+      const { games } = await request(base, "partidas", { signal, viewTag });
       if (signal.aborted) return;
       const entries = games.flatMap(game => gameEntry(routes, game, modalSignIn));
       list.replaceChildren(...entries);

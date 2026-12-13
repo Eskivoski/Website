@@ -5,11 +5,11 @@ const roomId = /^[a-f0-9]{24}$/;
 export function scenarioRoutes(catalog, gameBase) {
   const connected = catalog.filter(item => item.id && item.launchBase);
   const routes = [];
-  for (const { id, title, launchBase } of connected) {
+  for (const { id, title, launchBase, localOnly = false } of connected) {
     if (typeof id !== "string" || !/^[a-z0-9][a-z0-9._-]*$/.test(id) ||
         typeof launchBase !== "string" || !/^(?:\.\/|\.\.\/)*(?:[a-zA-Z0-9_-]+\/)*$/.test(launchBase)) continue;
     const base = new URL(launchBase, gameBase);
-    routes.push({ id, title, base });
+    routes.push({ id, title, base, localOnly });
   }
   const unique = routes.filter(route => catalog.filter(item => item.id === route.id).length === 1 &&
     !routes.some(other => other !== route && other.base.href === route.base.href));
@@ -31,7 +31,7 @@ export function scenarioRoutes(catalog, gameBase) {
     if (game.scenario === undefined && ("definition" in game || "saveVersion" in game || "historyVersion" in game)) return null;
     // Old single-service Midway responses omitted the scenario entirely.
     const route = id === undefined && connected.length === 1 ? legacy : get(id);
-    return route ? destination(route, "partida/" + game.id) : null;
+    return route && (!route.localOnly || game.mode === "local") ? destination(route, "partida/" + game.id) : null;
   }
 
   function fromHash(hash) {
@@ -43,6 +43,7 @@ export function scenarioRoutes(catalog, gameBase) {
       if (!route || !url.pathname.startsWith(route.base.pathname)) return null;
       const suffix = url.pathname.slice(route.base.pathname.length);
       if (!/^(?:demo|partida\/[a-f0-9]{24})?$/.test(suffix)) return null;
+      if (route.localOnly && suffix === "demo") return null;
       const target = destination(route, suffix);
       // Exact round trip rejects foreign origins, normalization, extra queries and fragments.
       return path === target.url.pathname + (url.search ? target.url.search : "") ? target : null;
@@ -66,8 +67,12 @@ export function matchesService(route, access, publicBase) {
   return access.scenarioId === route.id || legacyDemo;
 }
 
-export function canLaunch(access, suffix) {
+export function canLaunch(access, suffix, route) {
   if (!Array.isArray(access.modes)) return false;
+  if (route?.localOnly) {
+    return suffix === "" && access.scenarioId === route.id &&
+      !access.publicDemo && access.modes.includes("local");
+  }
   if (suffix === "demo") return access.modes.includes("demo");
   return suffix === "" && !access.publicDemo && (access.modes.includes("ai") || access.modes.includes("pvp"));
 }
