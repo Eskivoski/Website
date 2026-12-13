@@ -495,6 +495,61 @@ test("a sign-out in another tab clears saved links and unloads the embedded game
     .evaluate(node => node === document.activeElement), true);
 });
 
+test("a peer sign-out invalidates pending room and list responses", { timeout: 20000 }, async t => {
+  const base = "/test/pilot";
+  const { page, state, navigate, frame } = await pilot(t, { directory: "historical", base });
+  const home = page.url();
+  const saved = base + "/britain/partida/" + britainRoom.id + "?scenarioId=" + britain.id;
+  const endpoint = new URL(base + "/api/partidas", home).href;
+  const links = "[data-games-list] a";
+  state.games = [midwayRoom, britainRoom];
+
+  const games = await page.context().newPage();
+  const account = await page.context().newPage();
+  await Promise.all([games.goto(home), account.goto(home)]);
+  await Promise.all([games, account].map(tab => tab.locator(links).first().waitFor({ state: "attached" })));
+  const release = Promise.withResolvers();
+  const queued = Promise.withResolvers();
+  t.signal.addEventListener("abort", release.resolve, { once: true });
+  let pending = 0;
+  state.beforeList = () => {
+    if (++pending === 2) queued.resolve();
+    return release.promise;
+  };
+  let reopenRequest;
+  try {
+    const [opening, listRequest] = await Promise.all([
+      page.waitForRequest(endpoint),
+      games.waitForRequest(endpoint),
+      navigate(bookmark(saved)),
+      games.evaluate(() => { location.hash = "my-games"; })
+    ]);
+    reopenRequest = opening;
+    await queued.promise;
+    await page.getByText("Checking access…", { exact: true }).waitFor();
+    await games.getByText("Loading your games…", { exact: true }).waitFor();
+    await Promise.all([
+      games.waitForEvent("requestfailed", request => request === listRequest),
+      account.getByRole("button", { name: "Sign Out" }).click()
+    ]);
+    await page.getByText("Sign in to open this game.").waitFor();
+    await games.locator("[data-profile-sign-in]").waitFor();
+  } finally {
+    release.resolve();
+  }
+
+  // The room response still returns the previously authorized game after logout.
+  const response = await reopenRequest.response();
+  assert.equal(response.status(), 200);
+  assert.deepEqual((await response.json()).games, [midwayRoom, britainRoom]);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await frame.getAttribute("src"), null);
+  assert.equal(await frame.isHidden(), true);
+  assert.deepEqual(state.frames, []);
+  assert.equal(await games.locator(links).count(), 0);
+  assert.equal(await games.locator("[data-profile-sign-in]").isVisible(), true);
+});
+
 test("URL flags cannot activate either local family in the ordinary generated pilot", async t => {
   const { page, state, frame } = await pilot(t, { directory: "midway",
     initial: "?scenarioPlay=true&local=true&familyPilot=true&historicalPilot=true" + bookmark("/pilot/circuit/?scenarioId=t05a-circuit") });
