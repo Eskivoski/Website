@@ -91,6 +91,25 @@ node --test tests/play-core-browser.cjs
 
 The integration test stages Website and runs the actual Core service and game clients on loopback. H06 supplies disposable rooms, test OTP and local entitlements. Optional `V04_OUTPUT` stores screenshots. The test checks keyboard focus and the mobile layout at 320 pixels with emulated touch. Run Core's `tests/h06-browser.cjs` separately to exercise engine results and restarts.
 
+Run the account-switching suite with the published eighth-round Core
+(`9543c5325e5b9f5be7bb8084eff0e3f276a82ed9`) and Library
+(`6ab9810c555171619bfdcbc914edb0526456d0c6`). Set `H06_CORE_DIR`,
+`LIBRARY_DIR` and `WEBSITE_DIR` as above, and use a nested `H06_BASE_PATH`
+(default `/review/pilot`). Repeat for Chrome, Edge and Playwright Firefox.
+
+```sh
+node --test tests/play-account-switch-browser.cjs
+```
+
+The suite covers both scenarios at desktop width and with emulated touch. It
+changes accounts through the Website in a separate tab and checks the frame,
+login form, saved links and both seats. The delayed-response tests hold real Core
+responses at the browser boundary until the new account is active. The history
+tests record native `pageshow.persisted` and the navigation type. The simulated
+service in `tests/family-pilot-browser.cjs` also exercises an actual restoration
+on browsers that cache its pages. Set `WEBSITE_REQUIRE_BFCACHE=1` when running
+that suite to require an observed restoration for both Play and My Games.
+
 For a manual pass, use the same local pilot with disposable accounts. Open Play for both scenarios, move from the Play heading into the named game frame and back with Tab and Shift+Tab, then return to My Games and reopen both saved links. Check Skip to content from both views. With a screen reader, listen for the headings, frame name and access messages after revocation and after signing out in another tab. On a physical phone connected to an isolated test pilot, repeat with touch and verify the host toolbar and room links at a narrow width. Use the same non-root prefix for bookmarks and check that RAF revocation still leaves the Midway entry available.
 
 ## Public Midway demo accounts

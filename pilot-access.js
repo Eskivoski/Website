@@ -48,7 +48,7 @@ function gameEntry(target, game, embeddedGames) {
   return entry;
 }
 
-export function enableEmailForm(form, base, onSignIn) {
+export function enableEmailForm(form, base, onSignIn, signal) {
   const email = form.querySelector('input[type="email"]');
   const code = form.querySelector('input[autocomplete="one-time-code"]');
   const submit = form.querySelector('[type="submit"]');
@@ -73,17 +73,22 @@ export function enableEmailForm(form, base, onSignIn) {
     status.textContent = awaitingCode ? "Verifying your code…" : "Requesting your code…";
     try {
       if (awaitingCode) {
-        await request(base, "access/email/verify", { data: { email: email.value.trim(), token: code.value.trim() } });
+        await request(base, "access/email/verify", {
+          data: { email: email.value.trim(), token: code.value.trim() }, signal
+        });
+        if (signal?.aborted) return;
         form.reset();
         showCode(false);
         await onSignIn();
       } else {
-        await request(base, "access/email/send", { data: { email: email.value.trim() } });
+        await request(base, "access/email/send", { data: { email: email.value.trim() }, signal });
+        if (signal?.aborted) return;
         showCode(true);
         status.textContent = "Check your email for the one-time code.";
         code.focus();
       }
     } catch (error) {
+      if (signal?.aborted) return;
       if (error.status === 429 && !awaitingCode) {
         showCode(true);
         status.textContent = "Please wait before requesting another code. If you already received a code, enter it here.";
@@ -106,7 +111,7 @@ export function enableEmailForm(form, base, onSignIn) {
 }
 
 export function enablePilotAccess(base, publicDemo, onSignedIn,
-    { modalSignIn = false, familyPilot = false, routes, onPeerSignOut }) {
+    { modalSignIn = false, familyPilot = false, routes, onPeerSessionChange }) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
@@ -255,7 +260,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     for (const control of login) control.hidden = true;
   }
 
+  const notifySignedIn = () => sessionChannel?.postMessage("signed-in");
   if (form) enableEmailForm(form, base, async () => {
+    notifySignedIn();
     await refresh();
     if (panel && !panel.hidden) {
       onSignedIn();
@@ -287,9 +294,10 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   });
 
   sessionChannel?.addEventListener("message", event => {
-    if (event.data !== "signed-out") return;
-    onPeerSignOut?.();
+    if (event.data !== "signed-out" && event.data !== "signed-in") return;
+    pending?.abort();
     showAccount(false);
+    onPeerSessionChange?.(event.data);
     refresh();
   });
 
@@ -303,5 +311,5 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   document.addEventListener("visibilitychange", () => {
     if (location.hash === "#my-games" && !document.hidden) refresh();
   });
-  return refresh;
+  return { refresh, notifySignedIn };
 }

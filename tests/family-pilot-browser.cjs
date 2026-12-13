@@ -34,7 +34,9 @@ before(async () => {
   }
   browser = process.env.WEBSITE_BROWSER === "firefox"
     ? await firefox.launch()
-    : await chromium.launch({ executablePath: process.env.CHROME_BIN });
+    : await chromium.launch({
+      executablePath: process.env.CHROME_BIN, ignoreDefaultArgs: ["--disable-back-forward-cache"]
+    });
 });
 
 after(async () => {
@@ -168,8 +170,36 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
       };
     </script>`);
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
+  const responses = new Set();
+  server.prependListener("request", (_req, res) => {
+    responses.add(res);
+    res.once("finish", () => responses.delete(res));
+    res.once("close", () => responses.delete(res));
+  });
+  async function listen(port) {
+    server.listen(port, "127.0.0.1");
+    await once(server, "listening", { signal: AbortSignal.timeout(5000) });
+  }
+  async function stop() {
+    if (!server.listening) return;
+    const closed = once(server, "close", { signal: AbortSignal.timeout(5000) });
+    server.close();
+    let interrupted = 0;
+    // Chromium can leave open connections when a game frame is replaced.
+    // Bound the drain, and fail if it interrupted real HTTP responses.
+    const deadline = setTimeout(() => {
+      interrupted = responses.size;
+      server.closeAllConnections();
+      t.diagnostic(`Closed lingering connections; interrupted responses: ${interrupted}`);
+    }, 1000);
+    try {
+      await closed;
+      assert.equal(interrupted, 0, "Pilot shutdown interrupted HTTP responses");
+    } finally {
+      clearTimeout(deadline);
+    }
+  }
+  await listen(0);
   const { port } = server.address();
   const origin = "http://127.0.0.1:" + port;
   const context = await browser.newContext({ viewport });
@@ -178,8 +208,11 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
   context.on("weberror", event => errors.push(event.error().message));
   const page = await context.newPage();
   t.after(async () => {
-    await context.close();
-    await new Promise(resolve => server.close(resolve));
+    try {
+      await context.close();
+    } finally {
+      await stop();
+    }
     assert.deepEqual(errors, []);
   });
   await page.goto(origin + webPath + initial);
@@ -188,9 +221,8 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
   return {
     page, state, frame,
     async restart() {
-      await new Promise(resolve => server.close(resolve));
-      server.listen(port, "127.0.0.1");
-      await once(server, "listening");
+      await stop();
+      await listen(port);
     },
     navigate: hash => page.evaluate(hash => { location.hash = hash; }, hash),
     async expectFrame(target) {
@@ -302,7 +334,7 @@ test("the generated pilot rejects crossed identities, wrong modes, revoked permi
   assert.deepEqual(state.frames, [circuitSaved]);
 });
 
-test("the historical copy reuses the card and opens both saved rooms after a service restart", async t => {
+test("the historical copy reuses the card and opens both saved rooms after a service restart", { timeout: 20000 }, async t => {
   const base = "/test/pilot";
   const { page, state, expectFrame, navigate, restart } = await pilot(t, { directory: "historical", base, signedIn: false });
   const britainLobby = `${base}/britain/?scenarioId=${britain.id}`;
@@ -587,6 +619,59 @@ test("a peer sign-out invalidates pending room and list responses", { timeout: 2
   assert.deepEqual(state.frames, []);
   assert.equal(await games.locator(links).count(), 0);
   assert.equal(await games.locator("[data-profile-sign-in]").isVisible(), true);
+});
+
+test("native history restoration rechecks private Play and My Games views", { timeout: 25000 }, async t => {
+  const base = "/test/pilot";
+  const target = base + "/partida/" + midwayRoom.id + "?scenarioId=" + midway.id;
+  const { page, state, expectFrame, navigate, frame } = await pilot(t, { directory: "historical", base });
+  const home = page.url();
+  const playUrl = home + bookmark(target);
+  const gamesUrl = home + "#my-games";
+  const games = await page.context().newPage();
+  const links = games.locator("[data-games-list] a");
+  state.games = [midwayRoom, britainRoom];
+  await navigate(bookmark(target));
+  await expectFrame(target);
+  await games.goto(gamesUrl);
+  await links.filter({ hasText: "Royal Air Force" }).waitFor();
+  for (const tab of [page, games]) {
+    await tab.evaluate(() => {
+      addEventListener("pageshow", ({ persisted }) => {
+        window.restoredView = {
+          persisted,
+          src: document.querySelector("[data-demo-frame]").getAttribute("src"),
+          links: document.querySelectorAll("[data-games-list] a").length
+        };
+      }, { capture: true });
+    });
+    await tab.goto(home + "policies.html");
+  }
+
+  // Model an account transition while both documents are away, without
+  // sending the Website a peer notification. Returning must read the new view.
+  state.view = "session-two";
+  state.games = [{ ...britainRoom, side: "lw" }];
+  for (const [tab, url, label] of [[page, playUrl, "Play"], [games, gamesUrl, "My Games"]]) {
+    await tab.bringToFront();
+    await tab.evaluate(() => { setTimeout(() => history.back(), 0); });
+    await tab.waitForURL(url, { waitUntil: "commit" });
+    // The listener exists only on the original document. A normal Back
+    // creates a new global and carries the back_forward navigation type.
+    const outcome = await tab.evaluate(() => ({
+      restored: window.restoredView, type: performance.getEntriesByType("navigation")[0]?.type
+    }));
+    t.diagnostic(`${label}: pageshow.persisted=${outcome.restored?.persisted === true}, navigation.type=${outcome.type}`);
+    if (outcome.restored || process.env.WEBSITE_REQUIRE_BFCACHE === "1") {
+      assert.deepEqual(outcome.restored, { persisted: true, src: null, links: 0 });
+    } else {
+      assert.equal(outcome.type, "back_forward");
+    }
+  }
+  await page.getByText("This game is unavailable for your account.").waitFor();
+  assert.equal(await frame.getAttribute("src"), null);
+  await links.filter({ hasText: "Luftwaffe" }).waitFor();
+  assert.equal(await links.count(), 1);
 });
 
 test("URL flags cannot activate either local family in the ordinary generated pilot", async t => {
