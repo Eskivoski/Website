@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=historical-pilot-1";
+import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=play-navigation-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=public-1";
 
@@ -159,6 +159,7 @@ mobileMenu.addEventListener("change", () => {
 const isSubscriptionView = () => location.hash === "#welcome-pack-subscribe";
 const isWelcomePackView = () => location.hash === "#welcome-pack" || isSubscriptionView();
 const demoView = document.querySelector("#midway-demo");
+let onPeerSignOut;
 if (demoView) {
   const content = document.querySelector("main");
   const homepage = content.querySelector("[data-home-view]");
@@ -168,6 +169,32 @@ if (demoView) {
   const title = demoView.querySelector("h2");
 
   const routeStatus = demoView.querySelector("[data-route-status]");
+
+  function showFrame(src) {
+    frame.src = src;
+    frame.hidden = false;
+  }
+
+  function clearFrame() {
+    frame.hidden = true;
+    frame.removeAttribute("src");
+  }
+
+  onPeerSignOut = () => {
+    ++navigationId;
+    approvedLaunch = null;
+    if (!playEnabled || !routes.fromHash(location.hash)) return;
+    if (document.activeElement === frame) title.focus();
+    clearFrame();
+    routeStatus.hidden = false;
+    routeStatus.textContent = "Sign in to open this game.";
+  };
+
+  document.querySelector(".skip-link").addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    content.focus();
+  });
 
   async function reopen(game, current) {
     routeStatus.hidden = false;
@@ -203,7 +230,7 @@ if (demoView) {
         return;
       }
       routeStatus.hidden = true;
-      frame.src = game.url.href;
+      showFrame(game.url.href);
     } catch (error) {
       if (current === navigationId) routeStatus.textContent = error.status === 409
         ? "This saved game requires a different scenario revision." : "We couldn’t verify access to this game.";
@@ -230,11 +257,11 @@ if (demoView) {
     profile.hidden = !showProfile;
     demoView.hidden = !frameSource;
     routeStatus.hidden = true;
-    frame.removeAttribute("src");
+    clearFrame();
     if (frameSource) {
       frame.title = game ? game.route.title + " game" : "Midway playable demo";
       if (game && !approved) reopen(game, current);
-      else frame.src = frameSource;
+      else showFrame(frameSource);
       title.focus();
     } else if (showProfile) {
       content.scrollTop = 0;
@@ -259,12 +286,21 @@ if (demoView) {
   }
 
   addEventListener("hashchange", showCurrentView);
+  addEventListener("pagehide", event => {
+    if (event.persisted && playEnabled && routes.fromHash(location.hash)) {
+      ++navigationId;
+      clearFrame();
+    }
+  });
+  addEventListener("pageshow", event => {
+    if (event.persisted && playEnabled && routes.fromHash(location.hash)) showCurrentView();
+  });
   showCurrentView();
 }
 
 const refreshAccess = gameBase
   ? enablePilotAccess(gameBase, !pilotBase, () => setMenuOpen(false),
-    { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), routes })
+    { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), routes, onPeerSignOut })
   : null;
 const signInTemplate = dialog?.querySelector(".play-login-form").cloneNode(true);
 
