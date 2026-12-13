@@ -105,7 +105,8 @@ export function enableEmailForm(form, base, onSignIn) {
   });
 }
 
-export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = false, familyPilot = false, routes }) {
+export function enablePilotAccess(base, publicDemo, onSignedIn,
+    { modalSignIn = false, familyPilot = false, routes, onPeerSignOut }) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
@@ -124,6 +125,8 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
   const demo = document.querySelector("[data-midway-demo]");
   const originalDemoHref = demo?.getAttribute("href");
   const gameAccess = panel?.querySelector("[data-game-access]");
+  const sessionChannel = typeof BroadcastChannel === "function"
+    ? new BroadcastChannel(`pilot-session:${base.pathname}`) : null;
   let pending;
 
   function showCopy(enabled) {
@@ -137,6 +140,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
   }
 
   function showAccount(signedIn, email = "") {
+    if (!signedIn && panel?.contains(document.activeElement)) {
+      document.querySelector("#my-games-title").focus({ preventScroll: true });
+    }
     for (const control of login) control.hidden = signedIn;
     for (const control of account) control.hidden = !signedIn;
     if (form) form.hidden = true;
@@ -264,6 +270,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     list?.replaceChildren();
     try {
       await request(base, "access/email/logout", { data: {} });
+      sessionChannel?.postMessage("signed-out");
       document.querySelector("[data-demo-frame]")?.removeAttribute("src");
       await refresh();
       if (location.hash === "#my-games" || location.hash.startsWith("#play=")) location.hash = "scenarios-title";
@@ -277,6 +284,13 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     } finally {
       logout.disabled = false;
     }
+  });
+
+  sessionChannel?.addEventListener("message", event => {
+    if (event.data !== "signed-out") return;
+    onPeerSignOut?.();
+    showAccount(false);
+    refresh();
   });
 
   addEventListener("pagehide", () => {

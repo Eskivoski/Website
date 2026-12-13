@@ -73,6 +73,26 @@ Play uses the existing Battle of Britain card and checks `britain/api/access?sce
 
 For joint verification, run Core's H06 browser test with `WEBSITE_DIR` pointing to this checkout and the published H01 through H04 revisions in the Library and Core used for that run. The Website browser tests above exercise the generated copy with a loopback simulation of the HTTP contract, including a service restart and session changes.
 
+### Play browser coverage
+
+Use Node 24 and Playwright. Run the existing routing and simulated-service suites with an installed Chrome or Edge executable in `CHROME_BIN`.
+
+```sh
+node --test --test-concurrency=1 tests/scenario-routes.test.mjs tests/scenario-browser.cjs tests/family-pilot-browser.cjs
+```
+
+For Gecko coverage, set `WEBSITE_BROWSER=firefox` and run `tests/family-pilot-browser.cjs`. Set `PLAYWRIGHT_BROWSERS_PATH` to a disposable directory before installing and running the matching Playwright Firefox. Both Chrome and Edge use Chromium.
+
+Run the separate Website integration check against published H06 Core (`1e32482190e807b40f20a97e59e6e9efd043c59e`) and Library (`6ab9810c555171619bfdcbc914edb0526456d0c6`). Set `H06_CORE_DIR` and `LIBRARY_DIR` to their source directories and `WEBSITE_DIR` to this checkout. Repeat with `H06_BASE_PATH=/pilot` and `H06_BASE_PATH=/review/pilot`.
+
+```sh
+node --test tests/play-core-browser.cjs
+```
+
+The integration test stages Website and runs the actual Core service and game clients on loopback. H06 supplies disposable rooms, test OTP and local entitlements. Optional `V04_OUTPUT` stores screenshots. The test checks keyboard focus and the mobile layout at 320 pixels with emulated touch. Run Core's `tests/h06-browser.cjs` separately to exercise engine results and restarts.
+
+For a manual pass, use the same local pilot with disposable accounts. Open Play for both scenarios, move from the Play heading into the named game frame and back with Tab and Shift+Tab, then return to My Games and reopen both saved links. Check Skip to content from both views. With a screen reader, listen for the headings, frame name and access messages after revocation and after signing out in another tab. On a physical phone connected to an isolated test pilot, repeat with touch and verify the host toolbar and room links at a narrow width. Use the same non-root prefix for bookmarks and check that RAF revocation still leaves the Midway entry available.
+
 ## Public Midway demo accounts
 
 The public Website looks for Midway under `/play/midway/` on `https://eskivoski.infotec.cc`. Deploy a separate Core service on that path with email authentication and the public demo restriction enabled. Website offers signup and saved demos only when the service reports email authentication, the server-side demo restriction and no pilot reference login. A missing or incompatible service leaves the existing catalog and account notice available.

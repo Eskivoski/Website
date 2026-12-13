@@ -8,7 +8,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
-const { chromium } = require("playwright");
+const { chromium, firefox } = require("playwright");
 
 const source = path.resolve(__dirname, "..");
 const midway = { id: "midway-1942", version: 1, ruleset: "aeronaval.midway", rulesVersion: 1 };
@@ -32,7 +32,9 @@ before(async () => {
     const result = stage(script, path.join(root, directory));
     assert.equal(result.status, 0, result.stderr);
   }
-  browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  browser = process.env.WEBSITE_BROWSER === "firefox"
+    ? await firefox.launch()
+    : await chromium.launch({ executablePath: process.env.CHROME_BIN });
 });
 
 after(async () => {
@@ -74,7 +76,7 @@ const types = new Map([[".js", "text/javascript"], [".css", "text/css"], [".html
 
 // Serve the generated files over loopback. Only the Core HTTP contract is
 // simulated here. There are no browser interceptions or altered Website files.
-async function pilot(t, { directory = "family", base = "/pilot", initial = "", signedIn = true } = {}) {
+async function pilot(t, { directory = "family", base = "/pilot", initial = "", signedIn = true, viewport } = {}) {
   const state = { signedIn, circuitModes: ["local"], britainModes: ["local"], games: [], requests: [],
     frames: [], view: "session-one" };
   const webPath = base + "/web/";
@@ -170,12 +172,13 @@ async function pilot(t, { directory = "family", base = "/pilot", initial = "", s
   await once(server, "listening");
   const { port } = server.address();
   const origin = "http://127.0.0.1:" + port;
-  const page = await browser.newPage();
-  page.setDefaultTimeout(5000);
+  const context = await browser.newContext({ viewport });
+  context.setDefaultTimeout(5000);
   const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
+  context.on("weberror", event => errors.push(event.error().message));
+  const page = await context.newPage();
   t.after(async () => {
-    await page.close();
+    await context.close();
     await new Promise(resolve => server.close(resolve));
     assert.deepEqual(errors, []);
   });
@@ -415,6 +418,81 @@ test("My Games clears pending links and rechecks the historical seat when permis
   assert.deepEqual(await links.allTextContents(), [lwText]);
   await secondSeat.click();
   await expectFrame(britainSaved);
+});
+
+test("keyboard users can skip the header and cross the frame boundary without leaving Play or My Games", async t => {
+  const { page, state, expectFrame } = await pilot(t, { directory: "historical", base: "",
+    viewport: { width: 320, height: 720 } });
+  const play = page.getByRole("button", { name: "Play: Battle of Britain" });
+  const menu = page.getByRole("button", { name: "Menu" });
+  const heading = page.getByRole("heading", { name: "Play", exact: true });
+  const back = page.getByRole("link", { name: "Back to Scenarios" });
+  const frame = page.frameLocator("[data-demo-frame]");
+  const iframe = page.locator("[data-demo-frame]");
+  const create = frame.getByRole("button", { name: "Create test room" });
+
+  await play.press("Enter");
+  await expectFrame("/britain/?scenarioId=" + britain.id);
+  assert.equal(await heading.evaluate(node => node === document.activeElement), true);
+  assert.equal(await iframe.getAttribute("title"), "Battle of Britain game");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await skip.press("Enter");
+  assert.equal(await page.locator("main").evaluate(node => node === document.activeElement), true);
+  assert.equal(new URL(page.url()).hash, bookmark("/britain/?scenarioId=" + britain.id));
+  await page.keyboard.press("Tab");
+  assert.equal(await back.evaluate(node => node === document.activeElement), true);
+  await page.keyboard.press("Tab");
+  assert.equal(await iframe.evaluate(node => node === document.activeElement), true);
+  // Firefox can stop on the frame document before its first control.
+  const isFocused = locator => locator.evaluate(node => node === document.activeElement);
+  if (!await isFocused(create)) await page.keyboard.press("Tab");
+  assert.equal(await isFocused(create), true);
+  await page.keyboard.press("Shift+Tab");
+  if (await isFocused(iframe)) await page.keyboard.press("Shift+Tab");
+  assert.equal(await isFocused(back), true);
+
+  await create.press("Enter");
+  await expectFrame("/britain/partida/" + britainRoom.id + "?scenarioId=" + britain.id);
+  await frame.getByRole("link", { name: "Return to My Games" }).press("Enter");
+  const link = page.getByRole("link", { name: "Battle of Britain · Local · Royal Air Force · In progress" });
+  await link.waitFor();
+  assert.equal(await page.getByRole("heading", { name: "My Games" })
+    .evaluate(node => node === document.activeElement), true);
+  await skip.press("Enter");
+  assert.equal(new URL(page.url()).hash, "#my-games");
+  await menu.press("Enter");
+  assert.equal(await menu.getAttribute("aria-expanded"), "true");
+  await menu.press("Escape");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  assert.equal(await menu.evaluate(node => node === document.activeElement), true);
+  assert.equal(state.games.length, 1);
+});
+
+test("a sign-out in another tab clears saved links and unloads the embedded game", async t => {
+  const base = "/test/pilot";
+  const { page, state, expectFrame, navigate, frame } = await pilot(t, { directory: "historical", base });
+  const saved = base + "/britain/partida/" + britainRoom.id + "?scenarioId=" + britain.id;
+  const origin = new URL(page.url()).origin;
+  const home = origin + base + "/web/";
+  state.games = [midwayRoom, britainRoom];
+  const games = await page.context().newPage();
+  const account = await page.context().newPage();
+  await games.goto(home + "#my-games");
+  await account.goto(home);
+  await navigate(bookmark(saved));
+  await expectFrame(saved);
+  const link = games.getByRole("link", { name: /Battle of Britain · Local/ });
+  await link.waitFor();
+  await link.focus();
+  const logout = account.getByRole("button", { name: "Sign Out" });
+  await logout.waitFor();
+  await logout.click();
+  await page.getByText("Sign in to open this game.").waitFor({ timeout: 5000 });
+  assert.equal(await frame.getAttribute("src"), null);
+  await games.locator("[data-profile-sign-in]").waitFor();
+  assert.equal(await games.locator("[data-games-list] a").count(), 0);
+  assert.equal(await games.getByRole("heading", { name: "My Games" })
+    .evaluate(node => node === document.activeElement), true);
 });
 
 test("URL flags cannot activate either local family in the ordinary generated pilot", async t => {
