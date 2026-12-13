@@ -1,8 +1,7 @@
 "use strict";
 
-const fs = require("node:fs");
 const path = require("node:path");
-const { copyPilot } = require("./stage-pilot.cjs");
+const { stagePilot } = require("./stage-pilot.cjs");
 
 if (process.argv.length !== 3) throw new Error("Usage: node scripts/stage-family-pilot.cjs NEW_DIRECTORY");
 
@@ -25,13 +24,4 @@ const settings = [
   ""
 ].join("\n");
 
-const target = path.resolve(process.argv[2]);
-// Claim the output path exclusively. A competing run or an existing path
-// fails before any files are copied or removed.
-fs.mkdirSync(target);
-try {
-  copyPilot(target, settings, artwork);
-} catch (error) {
-  fs.rmSync(target, { recursive: true, force: true });
-  throw error;
-}
+stagePilot(path.resolve(process.argv[2]), settings, artwork);

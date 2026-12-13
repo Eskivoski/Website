@@ -1,6 +1,6 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=family-pilot-1";
-import { scenarioRoutes, destination, matchesService, canLaunch } from "./scenario-routes.js?v=family-pilot-1";
+import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=historical-pilot-1";
+import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=public-1";
 
 const pilotBase = midwaySettings.midwayPilot ? new URL("../", location.href) : null;
@@ -11,8 +11,11 @@ let approvedLaunch;
 
 const dialog = document.querySelector("[data-play-login]");
 const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : publicBase));
+const historicalPilot = playEnabled && pilotBase && midwaySettings.historicalPilot === true;
 const localPilotScenario = playEnabled && pilotBase && midwaySettings.localPilotScenario;
-const playCatalog = localPilotScenario ? [...scenarios, { ...localPilotScenario, localOnly: true }] : scenarios;
+const playCatalog = historicalPilot ? scenarios.map(scenario => scenario.cardArtwork === "scenario-battle-of-britain"
+  ? { ...scenario, id: historicalAirId, launchBase: "britain/", localOnly: true } : scenario) : [...scenarios];
+if (localPilotScenario) playCatalog.push({ ...localPilotScenario, localOnly: true });
 const routes = gameBase && scenarioRoutes(playCatalog, gameBase);
 
 const catalog = document.querySelector("#scenario-grid");
@@ -76,9 +79,10 @@ if (catalog && cardTemplate) {
     for (const link of card.querySelectorAll("a")) {
       link.setAttribute("aria-label", `${link.textContent}: ${scenario.title}`);
     }
-    if (packScenarios && !scenario.localOnly) {
+    const packScenario = scenarios[index];
+    if (packScenarios && packScenario) {
       const packCard = document.createElement("article");
-      packCard.dataset.packScenario = scenario.id ?? "";
+      packCard.dataset.packScenario = packScenario.id ?? "";
       const copy = document.createElement("div");
       const titleRow = document.createElement("div");
       titleRow.className = "welcome-pack-card-title";
@@ -87,12 +91,12 @@ if (catalog && cardTemplate) {
       demo.className = "button welcome-pack-demo";
       demo.textContent = "Demo";
       demo.setAttribute("aria-label", `Demo: ${scenario.title}`);
-      demo.disabled = !(playEnabled && routes.get(scenario.id));
+      demo.disabled = !(playEnabled && routes.get(packScenario.id));
       const status = document.createElement("p");
       status.className = "scenario-play-status";
       status.setAttribute("role", "status");
       status.hidden = true;
-      if (!demo.disabled) demo.addEventListener("click", () => startScenario(scenario.id, demo, status, true));
+      if (!demo.disabled) demo.addEventListener("click", () => startScenario(packScenario.id, demo, status, true));
       const description = document.createElement("p");
       description.textContent = scenario.summary;
       titleRow.append(heading.cloneNode(true), demo);
@@ -186,7 +190,7 @@ if (demoView) {
         return;
       }
       let allowed = canLaunch(access, game.suffix, game.route);
-      // Sponsored guests can return without a creation mode. The local circuit
+      // Sponsored guests can return without a creation mode. A local pilot
       // requires a current entitlement as well as a matching room in My Games.
       if (game.suffix.startsWith("partida/") &&
           (!game.route.localOnly || canLaunch(access, "", game.route))) {
@@ -260,7 +264,7 @@ if (demoView) {
 
 const refreshAccess = gameBase
   ? enablePilotAccess(gameBase, !pilotBase, () => setMenuOpen(false),
-    { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario), routes })
+    { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), routes })
   : null;
 const signInTemplate = dialog?.querySelector(".play-login-form").cloneNode(true);
 
@@ -513,13 +517,8 @@ if (playEnabled) {
     ++navigationId;
     approvedLaunch = null;
   });
-  let accountCheck;
-  function checkAccount() {
-    accountCheck ??= refreshAccess().finally(() => { accountCheck = null; });
-    return accountCheck;
-  }
   async function openAccount() {
-    const signedIn = await checkAccount();
+    const signedIn = await refreshAccess();
     if (signedIn === true) showMyGames();
     if (signedIn === false) {
       showSignIn(gameBase, "Use your email to receive a one-time code.", openVerifiedProfile);
@@ -531,10 +530,10 @@ if (playEnabled) {
   });
   addEventListener("hashchange", () => {
     if (location.hash === "#player-access") openAccount();
-    if (location.hash === "#my-games") checkAccount();
+    if (location.hash === "#my-games") refreshAccess();
   });
   if (location.hash === "#player-access") openAccount();
-  else checkAccount();
+  else refreshAccess();
 } else {
   refreshAccess?.();
 }
