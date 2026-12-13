@@ -17,4 +17,15 @@ function copyPilot(target, settings, extraFiles = []) {
   fs.writeFileSync(path.join(target, "pilot-settings.js"), settings);
 }
 
-module.exports = { copyPilot };
+function stagePilot(target, settings, extraFiles) {
+  // Claim the path before copying so concurrent runs cannot replace a copy.
+  fs.mkdirSync(target);
+  try {
+    copyPilot(target, settings, extraFiles);
+  } catch (error) {
+    fs.rmSync(target, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+module.exports = { copyPilot, stagePilot };

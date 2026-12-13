@@ -59,6 +59,20 @@ The following command stages fresh copies and tests them in Chrome on loopback u
 node --test tests/family-pilot-browser.cjs
 ```
 
+## Local historical pilot
+
+Stage a copy in a new directory with an existing parent directory.
+
+```sh
+node scripts/stage-historical-pilot.cjs NEW_DIRECTORY
+```
+
+Set Core's `MIDWAY_WEBSITE_PREVIEW_DIR` to that copy and open `/web/` on the same loopback origin, under `PUBLIC_BASE_PATH` when configured. Use H03's historical pilot configuration with `SCENARIO_CATALOG_FILE` mapping Midway to `./` and `battle-of-britain-1940` to `britain/`. Use the historical Library definition from H01, the Core rules from H02, and the historical client from H04. Configure H03's `HISTORICAL_PILOT_PLAYERS_FILE` for the two disposable `raf` and `lw` accounts with loopback authentication. Keep the player bindings outside the generated Website directory.
+
+Play uses the existing Battle of Britain card and checks `britain/api/access?scenarioId=battle-of-britain-1940` before opening the lobby. My Games gets the current account's room summaries from the shared `api/partidas` endpoint. For local scenarios it verifies current launch permission with the same session tag before showing saved-game links. Battle of Britain summaries use the T05H `side` field, `local` mode and `play` or `finished` phase. Re-entry checks the scenario, entitlement and room membership again.
+
+For joint verification, run Core's H06 browser test with `WEBSITE_DIR` pointing to this checkout and the published H01 through H04 revisions in the Library and Core used for that run. The Website browser tests above exercise the generated copy with a loopback simulation of the HTTP contract, including a service restart and session changes.
+
 ## Public Midway demo accounts
 
 The public Website looks for Midway under `/play/midway/` on `https://eskivoski.infotec.cc`. Deploy a separate Core service on that path with email authentication and the public demo restriction enabled. Website offers signup and saved demos only when the service reports email authentication, the server-side demo restriction and no pilot reference login. A missing or incompatible service leaves the existing catalog and account notice available.

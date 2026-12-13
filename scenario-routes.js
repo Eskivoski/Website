@@ -1,5 +1,8 @@
 const midway = "midway-1942";
 const roomId = /^[a-f0-9]{24}$/;
+export const historicalAirId = "battle-of-britain-1940";
+export const historicalAirSeats = new Map([["raf", "Royal Air Force"], ["lw", "Luftwaffe"]]);
+export const localPhases = new Map([["play", "In progress"], ["finished", "Finished"]]);
 
 // The catalog owns paths. API rows and bookmarks can only select a known destination.
 export function scenarioRoutes(catalog, gameBase) {
@@ -31,6 +34,7 @@ export function scenarioRoutes(catalog, gameBase) {
     if (game.scenario === undefined && ("definition" in game || "saveVersion" in game || "historyVersion" in game)) return null;
     // Old single-service Midway responses omitted the scenario entirely.
     const route = id === undefined && connected.length === 1 ? legacy : get(id);
+    if (id === historicalAirId && (!historicalAirSeats.has(game.side) || !localPhases.has(game.phase))) return null;
     return route && (!route.localOnly || game.mode === "local") ? destination(route, "partida/" + game.id) : null;
   }
 

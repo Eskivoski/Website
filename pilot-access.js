@@ -1,8 +1,9 @@
+import { canLaunch, historicalAirId, historicalAirSeats, localPhases } from "./scenario-routes.js?v=historical-pilot-1";
+
 const modes = new Map([["demo", "Demo"], ["ai", "Against the computer"], ["pvp", "Multiplayer"]]);
 const sides = new Map([["us", "United States"], ["jp", "Japan"]]);
 const phases = new Map([["setup", "Deployment"], ["play", "In progress"], ["end", "Finished"]]);
 const circuitSeats = new Map([["luna", "Luna"], ["sol", "Sol"]]);
-const circuitPhases = new Map([["play", "In progress"], ["finished", "Finished"]]);
 const viewHeader = "X-Midway-View";
 
 async function pilotFetch(base, path, { data, signal, timeoutMs = 10000, viewTag } = {}) {
@@ -25,27 +26,26 @@ export async function request(base, path, options) {
   return (await pilotFetch(base, path, options)).json();
 }
 
-export async function requestAccess(base, { scenarioId, signal } = {}) {
+export async function requestAccess(base, { scenarioId, signal, viewTag } = {}) {
   const path = scenarioId ? "access?" + new URLSearchParams({ scenarioId }) : "access";
-  const response = await pilotFetch(base, path, { signal });
+  const response = await pilotFetch(base, path, { signal, viewTag });
   return { access: await response.json(), viewTag: response.headers.get(viewHeader) };
 }
 
-function gameEntry(routes, game, embeddedGames) {
-  const target = routes.room(game);
-  if (!target) return [];
-
+function gameEntry(target, game, embeddedGames) {
   const entry = document.createElement("li");
   const link = document.createElement("a");
   const date = Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "";
   link.href = embeddedGames ? target.hash : target.url;
-  const labels = target.route.localOnly
-    ? ["Local circuit", circuitSeats.get(game.side), circuitPhases.get(game.phase)]
-    : [modes.get(game.mode), target.route.id === "midway-1942" ? sides.get(game.side) : game.side,
-      phases.get(game.phase)];
+  const labels = target.route.id === historicalAirId
+    ? ["Local", historicalAirSeats.get(game.side), localPhases.get(game.phase)]
+    : target.route.localOnly
+      ? ["Local circuit", circuitSeats.get(game.side), localPhases.get(game.phase)]
+      : [modes.get(game.mode), target.route.id === "midway-1942" ? sides.get(game.side) : game.side,
+        phases.get(game.phase)];
   link.textContent = [target.route.title, ...labels, date].filter(Boolean).join(" · ");
   entry.append(link);
-  return [entry];
+  return entry;
 }
 
 export function enableEmailForm(form, base, onSignIn) {
@@ -160,6 +160,8 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     pending?.abort();
     pending = new AbortController();
     const { signal } = pending;
+    list?.replaceChildren();
+    if (status) status.textContent = "Loading your games…";
     showError("");
 
     let viewTag;
@@ -208,11 +210,23 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
     }
 
     if (!panel) return true;
-    status.textContent = "Loading your games…";
     try {
       const { games } = await request(base, "partidas", { signal, viewTag });
       if (signal.aborted) return;
-      const entries = games.flatMap(game => gameEntry(routes, game, modalSignIn));
+      const saved = games.map(game => ({ game, target: routes.room(game) })).filter(({ target }) => target);
+      const localRoutes = new Set(saved.map(({ target }) => target.route).filter(route => route.localOnly));
+      const permitted = new Set(await Promise.all([...localRoutes].map(async route => {
+        try {
+          const { access } = await requestAccess(route.base, { scenarioId: route.id, signal, viewTag });
+          if (access.supabaseLogin === true && access.signedIn === true && access.accountSession === true &&
+              canLaunch(access, "", route)) return route;
+        } catch (error) {
+          if (error.status === 401) throw error;
+        }
+      })));
+      if (signal.aborted) return;
+      const entries = saved.filter(({ target }) => !target.route.localOnly || permitted.has(target.route))
+        .map(({ game, target }) => gameEntry(target, game, modalSignIn));
       list.replaceChildren(...entries);
       status.textContent = entries.length < games.length ? "Some games are unavailable." :
         entries.length ? "" : "You don’t have any saved games yet.";
@@ -246,6 +260,8 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
 
   logout.addEventListener("click", async () => {
     logout.disabled = true;
+    pending?.abort();
+    list?.replaceChildren();
     try {
       await request(base, "access/email/logout", { data: {} });
       document.querySelector("[data-demo-frame]")?.removeAttribute("src");
@@ -256,6 +272,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
         document.querySelector(".menu-toggle");
       focus.focus();
     } catch {
+      await refresh();
       showError("We couldn’t sign you out. Try again.");
     } finally {
       logout.disabled = false;
@@ -268,6 +285,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn, { modalSignIn = 
   });
   addEventListener("pageshow", event => {
     if (event.persisted) refresh();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (location.hash === "#my-games" && !document.hidden) refresh();
   });
   return refresh;
 }

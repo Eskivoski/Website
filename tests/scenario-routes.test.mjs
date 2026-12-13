@@ -88,3 +88,19 @@ test("creation modes apply only to their own lobby or demo", () => {
   assert.equal(canLaunch({ modes: ["demo"] }, "demo"), true);
   assert.equal(canLaunch({ modes: [] }, "demo"), false);
 });
+
+test("the historical pilot accepts only its own room identity, local mode, seats and phases", () => {
+  const scenario = { id: "battle-of-britain-1940", version: 1, ruleset: "air.sector", rulesVersion: 1 };
+  const historical = scenarioRoutes([...scenarios, { id: scenario.id, title: "Battle of Britain",
+    launchBase: "britain/", localOnly: true }], base);
+  const row = { id, scenario, mode: "local", side: "raf", phase: "play" };
+  const target = hash(`/test/britain/partida/${id}?scenarioId=${scenario.id}`);
+  assert.equal(historical.room(row).hash, target);
+  assert.equal(historical.room({ ...row, side: "lw", phase: "finished" }).hash, target);
+  assert.deepEqual(historical.fromHash(target), historical.room(row));
+  assert.equal(historical.fromHash(hash(`/test/britain/demo?scenarioId=${scenario.id}`)), null);
+  assert.equal(historical.fromHash(hash(`/test/partida/${id}?scenarioId=${scenario.id}`)), null);
+  for (const invalid of [{ mode: "pvp" }, { side: "us" }, { phase: "end" }, { scenarioId: "midway-1942" }]) {
+    assert.equal(historical.room({ ...row, ...invalid }), null);
+  }
+});
