@@ -79,6 +79,14 @@ test("Website Play and My Games use current rooms and permissions from published
       const heading = page.getByRole("heading", { name: "Play", exact: true });
       const profile = page.getByRole("heading", { name: "My Games" });
       const activate = locator => mobile ? locator.tap() : locator.press("Enter");
+      async function signIn() {
+        const dialog = page.getByRole("dialog", { name: "Sign in" });
+        await dialog.getByRole("textbox", { name: "Email" }).fill("host@example.test");
+        await dialog.getByRole("button", { name: "Sign In" }).click();
+        await dialog.getByRole("textbox", { name: "One-time code" }).fill("123456");
+        await dialog.getByRole("button", { name: "Verify Code" }).click();
+      }
+
       async function returnToGames(game) {
         if (game.id === air) {
           await activate(view.getByRole("link", { name: "My games" }));
@@ -99,13 +107,7 @@ test("Website Play and My Games use current rooms and permissions from published
         const play = page.getByRole("button", { name: "Play: " + scenario.title, exact: true });
         if (games.length) await activate(page.getByRole("link", { name: "Browse Scenarios" }));
         await activate(play);
-        if (!games.length) {
-          const dialog = page.getByRole("dialog", { name: "Sign in" });
-          await dialog.getByRole("textbox", { name: "Email" }).fill("host@example.test");
-          await dialog.getByRole("button", { name: "Sign In" }).click();
-          await dialog.getByRole("textbox", { name: "One-time code" }).fill("123456");
-          await dialog.getByRole("button", { name: "Verify Code" }).click();
-        }
+        if (!games.length) await signIn();
         await page.waitForURL(p.home() + hash(base + "/" + query));
         await view.locator(scenario.lobby).waitFor();
         await focused(heading);
@@ -174,14 +176,19 @@ test("Website Play and My Games use current rooms and permissions from published
       if (mobile) await other.getByRole("button", { name: "Menu" }).tap();
       const logout = other.getByRole("button", { name: "Sign Out" });
       await activate(logout);
-      await page.getByRole("status").filter({ hasText: "Sign in to open this game." }).waitFor();
+      await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+      assert.equal(page.url(), p.home() + naval.hash);
       assert.equal(await iframe.getAttribute("src"), null);
       assert.equal(await iframe.isHidden(), true);
       await api(page, p, p.basePath + "/api/partidas", 401);
-      await page.goto(p.home() + "#my-games");
-      await page.locator("[data-profile-sign-in]").waitFor();
       assert.equal(await page.locator("[data-games-list] a").count(), 0);
-      t.diagnostic(`${p.basePath}, ${width}px, ${mobile ? "touch" : "keyboard"}: both rooms, saved links, bookmarks, scoped revocation and cross-tab logout`);
+      await signIn();
+      await view.locator(naval.saved).waitFor();
+      assert.equal(await iframe.getAttribute("src"), p.origin + naval.target);
+      assert.equal(page.url(), p.home() + naval.hash);
+      await returnToGames(naval);
+      await list(page, games);
+      t.diagnostic(`${p.basePath}, ${width}px, ${mobile ? "touch" : "keyboard"}: both rooms, saved links, bookmarks, scoped revocation, cross-tab logout and same-room sign-in`);
     } finally {
       await context.close();
     }

@@ -180,14 +180,27 @@ if (demoView) {
     frame.removeAttribute("src");
   }
 
+  function signInToReopen(game, current) {
+    routeStatus.textContent = "Sign in to open this game.";
+    showSignIn(signInBase(game.route), "Sign in with your email to return to " + game.route.title + ".", async () => {
+      if (current !== navigationId) return;
+      const signedIn = await refreshAccess();
+      if (current !== navigationId) return;
+      if (signedIn) showCurrentView();
+      else routeStatus.textContent = "We couldn’t verify your session. Sign in again.";
+    });
+  }
+
   onPeerSignOut = () => {
-    ++navigationId;
+    const current = ++navigationId;
     approvedLaunch = null;
-    if (!playEnabled || !routes.fromHash(location.hash)) return;
-    if (document.activeElement === frame) title.focus();
+    const game = playEnabled && routes.fromHash(location.hash);
+    if (!game) return;
+    if (dialog.open) dialog.close();
+    title.focus();
     clearFrame();
     routeStatus.hidden = false;
-    routeStatus.textContent = "Sign in to open this game.";
+    signInToReopen(game, current);
   };
 
   document.querySelector(".skip-link").addEventListener("click", event => {
@@ -207,13 +220,7 @@ if (demoView) {
         return;
       }
       if (!verified(access)) {
-        routeStatus.textContent = "Sign in to open this game.";
-        showSignIn(signInBase(game.route), routeStatus.textContent, async () => {
-          const signedIn = await refreshAccess();
-          if (current !== navigationId) return;
-          if (signedIn) showCurrentView();
-          else routeStatus.textContent = "We couldn’t verify your session. Sign in again.";
-        });
+        signInToReopen(game, current);
         return;
       }
       let allowed = canLaunch(access, game.suffix, game.route);
