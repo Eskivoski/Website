@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=play-navigation-1";
+import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=play-account-switch-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=public-1";
 
@@ -10,6 +10,8 @@ let navigationId = 0;
 let approvedLaunch;
 
 const dialog = document.querySelector("[data-play-login]");
+const signInTemplate = dialog?.querySelector(".play-login-form").cloneNode(true);
+let signInAttempt;
 const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : publicBase));
 const historicalPilot = playEnabled && pilotBase && midwaySettings.historicalPilot === true;
 const localPilotScenario = playEnabled && pilotBase && midwaySettings.localPilotScenario;
@@ -159,13 +161,13 @@ mobileMenu.addEventListener("change", () => {
 const isSubscriptionView = () => location.hash === "#welcome-pack-subscribe";
 const isWelcomePackView = () => location.hash === "#welcome-pack" || isSubscriptionView();
 const demoView = document.querySelector("#midway-demo");
-let onPeerSignOut;
+let onPeerSessionChange;
 if (demoView) {
   const content = document.querySelector("main");
   const homepage = content.querySelector("[data-home-view]");
   const welcomePack = content.querySelector("#welcome-pack");
   const profile = content.querySelector("#my-games");
-  const frame = demoView.querySelector("[data-demo-frame]");
+  let frame = demoView.querySelector("[data-demo-frame]");
   const title = demoView.querySelector("h2");
 
   const routeStatus = demoView.querySelector("[data-route-status]");
@@ -176,8 +178,13 @@ if (demoView) {
   }
 
   function clearFrame() {
-    frame.hidden = true;
-    frame.removeAttribute("src");
+    // History can restore a child document independently of the iframe's src.
+    // Drop its browsing context before checking the current account.
+    const blank = frame.cloneNode(false);
+    blank.hidden = true;
+    blank.removeAttribute("src");
+    frame.replaceWith(blank);
+    frame = blank;
   }
 
   function signInToReopen(game, current) {
@@ -191,12 +198,16 @@ if (demoView) {
     });
   }
 
-  onPeerSignOut = () => {
+  onPeerSessionChange = change => {
     const current = ++navigationId;
     approvedLaunch = null;
+    discardSignIn();
     const game = playEnabled && routes.fromHash(location.hash);
     if (!game) return;
-    if (dialog.open) dialog.close();
+    if (change === "signed-in") {
+      showCurrentView();
+      return;
+    }
     title.focus();
     clearFrame();
     routeStatus.hidden = false;
@@ -292,10 +303,15 @@ if (demoView) {
     }
   }
 
-  addEventListener("hashchange", showCurrentView);
+  addEventListener("hashchange", () => {
+    discardSignIn();
+    showCurrentView();
+  });
   addEventListener("pagehide", event => {
+    ++navigationId;
+    approvedLaunch = null;
+    discardSignIn();
     if (event.persisted && playEnabled && routes.fromHash(location.hash)) {
-      ++navigationId;
       clearFrame();
     }
   });
@@ -305,22 +321,35 @@ if (demoView) {
   showCurrentView();
 }
 
-const refreshAccess = gameBase
-  ? enablePilotAccess(gameBase, !pilotBase, () => setMenuOpen(false),
-    { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), routes, onPeerSignOut })
-  : null;
-const signInTemplate = dialog?.querySelector(".play-login-form").cloneNode(true);
+const { refresh: refreshAccess, notifySignedIn } = (gameBase && enablePilotAccess(
+  gameBase, !pilotBase, () => setMenuOpen(false),
+  { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), routes, onPeerSessionChange }
+)) || {};
+
+function discardSignIn() {
+  if (!signInAttempt) return;
+  signInAttempt.abort();
+  signInAttempt = null;
+  if (dialog.open) dialog.close();
+  dialog.querySelector(".play-login-form").replaceWith(signInTemplate.cloneNode(true));
+}
+
+dialog?.addEventListener("close", () => {
+  if (!dialog.open) discardSignIn();
+});
 
 function showSignIn(base, description, resume) {
   if (dialog.open) return;
-  const form = signInTemplate.cloneNode(true);
-  dialog.querySelector(".play-login-form").replaceWith(form);
+  discardSignIn();
+  const form = dialog.querySelector(".play-login-form");
+  signInAttempt = new AbortController();
   dialog.querySelector("#play-login-description").textContent = description;
   enableEmailForm(form, base, async () => {
     if (!dialog.open || !form.isConnected) return;
-    dialog.close();
+    discardSignIn();
+    notifySignedIn();
     await resume();
-  });
+  }, signInAttempt.signal);
   dialog.showModal();
 }
 
