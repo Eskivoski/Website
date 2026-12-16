@@ -1,0 +1,294 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const https = require("node:https");
+const path = require("node:path");
+const { test } = require("node:test");
+const { chromium } = require("playwright");
+const inventory = require("../scripts/midway-runtime-files.json");
+
+const source = path.resolve(__dirname, "..");
+const base = "/play/midway/";
+const scenarioId = "midway-1942";
+const query = "?scenarioId=" + scenarioId;
+const room = "a".repeat(24);
+const privateRoom = "b".repeat(24);
+const foreign = "https://foreign.invalid";
+const target = suffix => base + suffix + query;
+const bookmark = suffix => "#play=" + encodeURIComponent(target(suffix));
+const types = new Map([
+  [".html", "text/html"], [".css", "text/css"], [".js", "text/javascript"],
+  [".woff2", "font/woff2"], [".ico", "image/x-icon"], [".png", "image/png"],
+  [".jpg", "image/jpeg"], [".webp", "image/webp"], [".txt", "text/plain"]
+]);
+
+function install(dir) {
+  assert.deepEqual(inventory, [...new Set(inventory)].sort());
+  assert.ok(inventory.includes("midway-settings.js"));
+  assert.ok(!inventory.includes("pilot-settings.js"));
+  const files = new Set();
+  for (const relative of inventory) {
+    assert.match(relative, /^(?:[\w-]+\/)*[\w-]+\.[\w]+$/);
+    const installed = relative === "midway-settings.js" ? "pilot-settings.js" : relative;
+    const filename = path.join(dir, installed);
+    fs.mkdirSync(path.dirname(filename), { recursive: true });
+    fs.copyFileSync(path.join(source, relative), filename);
+    files.add(installed);
+  }
+  return files;
+}
+
+async function serve(t, tls, host, dir, files) {
+  const state = { accesses: [], viewChecks: [], problems: [], frames: [], modes: [],
+    accessPatch: {}, omitView: false, listStatus: 200, badList: false, redirectAccess: false };
+  const json = (res, result, status = 200, headers = {}) => {
+    res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+    res.end(JSON.stringify(result));
+  };
+  const server = https.createServer(tls, async (req, res) => {
+    const { pathname, search } = new URL(req.url, "https://fixture.invalid");
+    const account = req.headers.cookie?.match(/(?:^|; )fixture=(host|guest)(?:;|$)/)?.[1];
+    const view = account && "view-" + account;
+    if (pathname === base + "api/access") {
+      state.accesses.push(search);
+      if (state.redirectAccess) {
+        res.writeHead(302, { Location: foreign + "/redirect" });
+        return res.end();
+      }
+      const modes = account === "host" ? ["demo", "ai", "pvp"] : account === "guest" ? ["demo"] : [];
+      state.modes.push(modes);
+      return json(res, { signedIn: Boolean(account), accountSession: Boolean(account), modes,
+        pilotLogin: false, supabaseLogin: true, publicDemo: false, publicPayments: true, scenarioId, ...state.accessPatch },
+      200, view && !state.omitView ? { "X-Midway-View": view } : {});
+    }
+    if (pathname.startsWith(base + "api/access/email/") && req.method === "POST") {
+      const operation = pathname.split("/").at(-1);
+      const body = JSON.parse(await req.toArray().then(chunks => Buffer.concat(chunks).toString()));
+      const player = body.email === "host@example.test" ? "host" : body.email === "guest@example.test" ? "guest" : null;
+      const cookie = (session, attributes) => ({
+        "Set-Cookie": `fixture=${session}; Path=${base}; Secure; HttpOnly; SameSite=Strict${attributes}`
+      });
+      if (operation === "send" && player) return json(res, {});
+      if (operation === "verify" && player && body.token === "123456") return json(res, {}, 200, cookie(player, ""));
+      if (operation === "logout") return json(res, {}, 200, cookie("", "; Max-Age=0"));
+      return json(res, {}, 400);
+    }
+    if (pathname === base + "api/partidas") {
+      state.viewChecks.push(Boolean(view && req.headers["x-midway-view"] === view));
+      if (!state.viewChecks.at(-1)) return json(res, {}, 401);
+      if (state.listStatus !== 200) return json(res, {}, state.listStatus);
+      const side = account === "host" ? "us" : "jp";
+      const scenario = { id: scenarioId, version: 1, ruleset: "aeronaval.midway", rulesVersion: 1 };
+      const game = { id: room, scenario, side, mode: "pvp", phase: "play", url: foreign };
+      const games = account === "host" ? [game, { ...game, id: privateRoom, mode: "ai" }] : [game];
+      return json(res, { games: state.badList ? {} : [...games, { ...game, scenarioId: "other" }] });
+    }
+    if (pathname.startsWith(base) && !pathname.includes("/api/") && search === query && account) {
+      state.frames.push(pathname + search);
+      const name = pathname === base && account === "host" ? "Midway lobby"
+        : pathname === base + "demo" ? "Midway demo"
+        : pathname === base + "partida/" + room || (account === "host" && pathname === base + "partida/" + privateRoom)
+          ? "Midway room" : null;
+      if (name) {
+        res.writeHead(200, { "Content-Type": "text/html", "Content-Security-Policy": "frame-ancestors 'self'" });
+        return res.end(`<!doctype html><title>${name}</title><h1>${name}</h1>`);
+      }
+    }
+    const file = pathname === "/" ? "index.html" : pathname.slice(1);
+    if (!files.has(file)) {
+      state.problems.push(pathname);
+      return json(res, {}, 404);
+    }
+    res.writeHead(200, { "Content-Type": types.get(path.extname(file)) });
+    res.end(fs.readFileSync(path.join(dir, file)));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  return { origin: `https://${host}:${server.address().port}`, state };
+}
+
+async function signIn(page, account) {
+  const modal = page.getByRole("dialog", { name: "Sign in" });
+  await modal.getByRole("textbox", { name: "Email" }).fill(account + "@example.test");
+  await modal.getByRole("button", { name: "Sign In" }).click();
+  const code = modal.getByRole("textbox", { name: "One-time code" });
+  await code.waitFor();
+  assert.ok(await code.evaluate(node => document.activeElement === node));
+  await code.fill("123456");
+  await modal.getByRole("button", { name: "Verify Code" }).click();
+  await modal.waitFor({ state: "hidden" });
+}
+
+async function assertLayout(page) {
+  assert.ok(await page.locator("main").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  assert.ok(await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].every(font => font.status !== "error");
+  }));
+}
+
+async function checkOrigin(t, browser, { origin, state }, mobile) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block",
+    viewport: mobile ? { width: 320, height: 844 } : { width: 1440, height: 900 },
+    isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
+  context.setDefaultTimeout(7500);
+  const unexpected = [];
+  context.on("weberror", event => unexpected.push(event.error().message));
+  await context.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    unexpected.push(url.origin);
+    return route.abort();
+  });
+  try {
+    const page = await context.newPage();
+    const navigate = (page, hash) => page.goto(origin + "/" + hash);
+    const link = (page, name) => page.getByRole("link", { name, exact: true });
+    const activate = locator => mobile ? locator.tap() : locator.press("Enter");
+    const toggleMenu = page => mobile && activate(page.getByRole("button", { name: "Menu" }));
+    const openGames = async page => {
+      await toggleMenu(page);
+      await activate(link(page, "My Games"));
+      const heading = page.getByRole("heading", { name: "My Games" });
+      await heading.waitFor();
+      assert.ok(await heading.evaluate(node => document.activeElement === node));
+    };
+    const frame = page.locator("[data-demo-frame]");
+    const play = page.getByRole("button", { name: "Play: Midway", exact: true });
+    const expectFrame = async (suffix, name) => {
+      await page.frameLocator("[data-demo-frame]").getByRole("heading", { name }).waitFor();
+      assert.equal(await frame.getAttribute("src"), origin + target(suffix));
+    };
+    await navigate(page, "?origin=" + encodeURIComponent(foreign));
+    await page.locator("[data-keep-essential]").first().click();
+    await page.getByText("Sign in to play Midway and return to your saved games.").waitFor();
+    assert.equal(await page.locator("#scenario-grid article").count(), 4);
+    await page.locator("#scenario-grid img").evaluateAll(async images => {
+      for (const image of images) image.loading = "eager";
+      await Promise.all(images.map(image => image.decode()));
+    });
+    await assertLayout(page);
+    await activate(page.getByRole("button", { name: "Play: Battle of Britain" }));
+    await page.getByText("This scenario is not available to play yet.").waitFor();
+    await activate(play);
+    await signIn(page, "host");
+    await expectFrame("", "Midway lobby");
+    const title = page.getByRole("heading", { name: "Play", exact: true });
+    assert.ok(await title.evaluate(node => node === document.activeElement));
+    if (!mobile) {
+      await page.keyboard.press("Tab");
+      assert.ok(await link(page, "Back to Scenarios").evaluate(node => node === document.activeElement));
+      await page.keyboard.press("Tab");
+      assert.ok(await frame.evaluate(node => node === document.activeElement));
+    }
+    await assertLayout(page);
+    await openGames(page);
+    await page.getByText("Some games are unavailable.").waitFor();
+    const hostGame = page.getByRole("link", { name: /Midway · Multiplayer · United States/ });
+    assert.equal(await hostGame.getAttribute("href"), bookmark("partida/" + room));
+    await activate(hostGame);
+    await expectFrame("partida/" + room, "Midway room");
+    await page.reload();
+    await expectFrame("partida/" + room, "Midway room");
+    await navigate(page, bookmark("partida/" + privateRoom));
+    await expectFrame("partida/" + privateRoom, "Midway room");
+
+    const other = await context.newPage();
+    await navigate(other, "#my-games");
+    await other.getByRole("link", { name: /Midway · Multiplayer · United States/ }).waitFor();
+    await toggleMenu(other);
+    await activate(other.getByRole("button", { name: "Sign Out" }));
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+    assert.equal(await frame.getAttribute("src"), null);
+    await other.waitForURL("**/#scenarios-title");
+    await toggleMenu(other);
+    await activate(link(other, "Sign In"));
+    await signIn(other, "guest");
+    await other.getByText("Join a multiplayer game through a host’s invitation.").waitFor();
+    await page.getByText("This game is unavailable for your account.").waitFor();
+    assert.equal(await frame.getAttribute("src"), null);
+    assert.equal(await other.getByRole("link", { name: /United States/ }).count(), 0);
+    const guestGame = other.getByRole("link", { name: /Midway · Multiplayer · Japan/ });
+    assert.equal(await guestGame.getAttribute("href"), bookmark("partida/" + room));
+    await navigate(page, "#my-games");
+    await activate(page.getByRole("link", { name: /Midway · Multiplayer · Japan/ }));
+    await expectFrame("partida/" + room, "Midway room");
+    assert.ok(state.modes.some(modes => modes.join() === "demo"));
+    await assertLayout(page);
+
+    for (const accessPatch of [{ scenarioId: "other" }, { publicDemo: true }, { pilotLogin: true },
+      { publicPayments: false }, { accountSession: false }, { modes: ["local"] }]) {
+      state.accessPatch = accessPatch;
+      await page.reload();
+      await page.getByText("The game service does not match this scenario.").waitFor();
+      assert.equal(await frame.getAttribute("src"), null);
+    }
+    state.accessPatch = {};
+    state.omitView = true;
+    await page.reload();
+    await page.getByText("The game service does not match this scenario.").waitFor();
+    state.omitView = false;
+    state.badList = true;
+    await navigate(page, "#my-games");
+    await page.getByText(/couldn’t load your games/).waitFor();
+    assert.equal(await page.locator("[data-games-list] a").count(), 0);
+    state.badList = false;
+    state.listStatus = 409;
+    await navigate(page, bookmark("partida/" + room));
+    await page.getByText(/requires a different scenario revision/).waitFor();
+    state.listStatus = 200;
+    state.redirectAccess = true;
+    await page.reload();
+    await page.getByText("We couldn’t verify access to this game.").waitFor();
+    state.redirectAccess = false;
+    const frameCount = state.frames.length;
+    await navigate(page, "#play=" + encodeURIComponent(foreign + target("partida/" + room)));
+    await play.waitFor();
+    assert.equal(await frame.getAttribute("src"), null);
+    assert.equal(state.frames.length, frameCount);
+
+    await navigate(page, "?pack=complete#welcome-pack-subscribe");
+    await page.getByText("Subscriptions are currently unavailable.").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Subscribe with PayPal" }).count(), 0);
+    await assertLayout(page);
+    await page.goto(origin + "/policies.html#privacy");
+    await page.getByText(/Sales and optional third-party tools are currently unavailable/).waitFor();
+    await assertLayout(page);
+    await toggleMenu(page);
+    await activate(page.getByRole("button", { name: "Sign Out" }));
+    await toggleMenu(page);
+    await link(page, "Sign In").waitFor();
+    await navigate(page, "#midway-demo");
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+    assert.equal(await frame.getAttribute("src"), null);
+    assert.ok(state.accesses.includes(query) && state.accesses.includes(""));
+    assert.ok(state.viewChecks.length > 0 && state.viewChecks.every(Boolean));
+    assert.deepEqual(state.problems, []);
+    assert.deepEqual(unexpected, []);
+    t.diagnostic(`${new URL(origin).hostname}, ${mobile ? "320px touch" : "1440px keyboard"}: host and guest, account changes, service errors, policies and local assets`);
+  } finally {
+    await context.close();
+  }
+}
+
+test("the selected Midway Website files work unchanged at two HTTPS origins", { timeout: 120000 }, async t => {
+  const scratch = process.env.L02_SCRATCH;
+  assert.ok(scratch && path.isAbsolute(scratch), "Set L02_SCRATCH to an absolute temporary directory");
+  const dir = fs.mkdtempSync(path.join(scratch, "website-install-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const installed = path.join(dir, "Website");
+  const files = install(installed);
+  const key = path.join(dir, "key.pem");
+  const cert = path.join(dir, "cert.pem");
+  execFileSync(process.env.OPENSSL_BIN || "openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+    "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-keyout", key, "-out", cert],
+  { stdio: "ignore" });
+  const tls = { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  t.after(() => browser.close());
+  for (const [host, mobile] of [["127.0.0.1", false], ["localhost", true]]) {
+    await checkOrigin(t, browser, await serve(t, tls, host, installed, files), mobile);
+  }
+});
