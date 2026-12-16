@@ -145,6 +145,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   const sessionChannel = typeof BroadcastChannel === "function"
     ? new BroadcastChannel(`pilot-session:${base.pathname}`) : null;
   let pending;
+  let signingOut = false;
 
   function showCopy(enabled) {
     if (fallback) fallback.hidden = enabled;
@@ -165,7 +166,10 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     if (playerAccess) playerAccess.hidden = signedIn;
     if (panel) panel.hidden = !signedIn;
     if (profileSignIn) profileSignIn.hidden = signedIn;
-    if (gameAccess) gameAccess.hidden = true;
+    if (gameAccess) {
+      gameAccess.hidden = true;
+      gameAccess.textContent = "";
+    }
     if (accountEmail) {
       accountEmail.textContent = typeof email === "string" ? email : "";
       accountEmail.hidden = !signedIn || !accountEmail.textContent;
@@ -182,13 +186,24 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     pending?.abort();
     showAccount(false);
     if (status) status.textContent = "";
-    if (gameAccess) gameAccess.textContent = "";
+  }
+
+  function showVerifiedAccount(access) {
+    showAccount(true, modalSignIn ? access.accountEmail : "");
+    if (gameAccess && access.publicPayments === true && access.publicDemo === false) {
+      gameAccess.textContent = access.modes.includes("ai") && access.modes.includes("pvp")
+        ? "Midway demo, AI and multiplayer are available."
+        : installedMidway ? "Join a multiplayer game through a host’s invitation."
+          : "Your account has access to the free Midway demo.";
+      gameAccess.hidden = false;
+    }
   }
 
   async function refresh({ room } = {}) {
+    if (signingOut) return;
     // Installed room navigation owns the account check, including on history
     // restoration and peer sign-in. A background refresh must not replace it.
-    if (!room && installedMidway && routes.fromHash(location.hash)?.suffix.startsWith("partida/")) return;
+    if (!room && installedMidway && modalSignIn && routes.fromHash(location.hash)?.suffix.startsWith("partida/")) return;
     pending?.abort();
     pending = new AbortController();
     const { signal } = pending;
@@ -232,14 +247,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
         } else if (!access.supabaseLogin) showError("Sign-in is unavailable in this pilot.");
         return access.supabaseLogin === true ? false : undefined;
       }
-      showAccount(true, modalSignIn ? access.accountEmail : "");
-      if (gameAccess && paymentsEnabled) {
-        gameAccess.textContent = access.modes.includes("ai") && access.modes.includes("pvp")
-          ? "Midway demo, AI and multiplayer are available."
-          : installedMidway ? "Join a multiplayer game through a host’s invitation."
-            : "Your account has access to the free Midway demo.";
-        gameAccess.hidden = false;
-      }
+      if (!installedMidway || !panel) showVerifiedAccount(access);
     } catch (error) {
       if (signal.aborted) return;
       showAccount(false);
@@ -255,15 +263,16 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
       if (signal.aborted) return;
       if (!Array.isArray(games)) throw new Error("Invalid saved-game list");
       const saved = games.map(game => ({ game, target: routes.room(game) })).filter(({ target }) => target);
-      if (installedMidway && saved.length) {
+      if (installedMidway) {
         // A delayed list can arrive after the browser switched sessions.
-        const latest = await requestAccess(base, { signal, viewTag });
+        const latest = await requestAccess(base, { signal, viewTag, scenarioId: room?.route.id });
         if (signal.aborted) return;
-        if (!matchesInstalledMidway(latest.access, latest.viewTag) ||
-            !latest.access.signedIn || latest.viewTag !== viewTag) {
-          showAccount(false);
+        if (!matchesInstalledMidway(latest.access, latest.viewTag) || !latest.access.signedIn ||
+            latest.viewTag !== viewTag) {
+          clearAccount();
           return false;
         }
+        showVerifiedAccount(latest.access);
       }
       if (room) return { allowed: saved.some(({ target }) => target.hash === room.hash) };
       const localRoutes = new Set(saved.map(({ target }) => target.route).filter(route => route.localOnly));
@@ -291,7 +300,15 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
         showError("Your session expired. Sign in again.");
         return false;
       }
-      if (room) throw error;
+      if (installedMidway) {
+        clearAccount();
+        if (room) throw error;
+        panel.hidden = false;
+        if (error.status === 403) {
+          status.textContent = "No games are available for this account right now.";
+          return;
+        }
+      }
       status.textContent = installedMidway ? "We couldn’t load your games. Try again." :
         "We couldn’t load your games. Refresh the page to try again.";
     }
@@ -315,9 +332,13 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   });
 
   async function signOut() {
-    if (logout.disabled) return false;
-    logout.disabled = true;
+    if (signingOut) return false;
+    signingOut = true;
+    const buttons = document.querySelectorAll("[data-retry], [data-switch-account]");
+    for (const button of buttons) button.disabled = true;
     clearAccount();
+    for (const control of login) control.hidden = true;
+    if (profileSignIn) profileSignIn.hidden = true;
     try {
       await request(base, "access/email/logout", { data: {} });
       sessionChannel?.postMessage("signed-out");
@@ -325,16 +346,21 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
       clearAccount();
       return true;
     } catch {
-      await refresh();
+      clearAccount();
       showError("We couldn’t sign you out. Try again.");
       return false;
     } finally {
-      logout.disabled = false;
+      signingOut = false;
+      for (const button of buttons) button.disabled = false;
     }
   }
 
   logout.addEventListener("click", async () => {
-    if (!await signOut()) return;
+    if (!await signOut()) {
+      await refresh();
+      showError("We couldn’t sign you out. Try again.");
+      return;
+    }
     await refresh();
     if (location.hash === "#my-games" || location.hash.startsWith("#play=")) location.hash = "scenarios-title";
     const email = form?.querySelector("#pilot-email");
@@ -350,10 +376,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     refresh();
   });
 
-  addEventListener("pagehide", () => {
-    pending?.abort();
-    showAccount(false);
-  });
+  addEventListener("pagehide", clearAccount);
   addEventListener("pageshow", event => {
     if (event.persisted) refresh();
   });

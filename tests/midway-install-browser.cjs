@@ -53,6 +53,9 @@ async function serve(t, tls, host, dir, files) {
     const view = account && "view-" + account;
     if (pathname === base + "api/access") {
       state.accesses.push(search);
+      if (req.headers["x-midway-view"] && req.headers["x-midway-view"] !== view) {
+        return json(res, {}, 401);
+      }
       if (state.redirectAccess) {
         res.writeHead(302, { Location: foreign + "/redirect" });
         return res.end();
@@ -77,6 +80,7 @@ async function serve(t, tls, host, dir, files) {
       return json(res, {}, 400);
     }
     if (pathname === base + "api/partidas") {
+      if (req.method !== "GET") state.problems.push("Unexpected room creation");
       state.viewChecks.push(Boolean(view && req.headers["x-midway-view"] === view));
       if (!state.viewChecks.at(-1)) return json(res, {}, 401);
       if (state.listStatus !== 200) return json(res, {}, state.listStatus);
@@ -85,6 +89,7 @@ async function serve(t, tls, host, dir, files) {
       const scenario = { id: scenarioId, version: 1, ruleset: "aeronaval.midway", rulesVersion: 1 };
       const game = { id: room, scenario, side, mode: "pvp", phase: "play", url: foreign };
       const games = account === "host" ? [game, { ...game, id: privateRoom, mode: "ai" }] : [game];
+      if (state.holdList) await state.holdList();
       return json(res, { games: state.badList ? {} : [...games, { ...game, scenarioId: "other" }] });
     }
     if (pathname.startsWith(base) && !pathname.includes("/api/") && search === query && account) {
@@ -222,6 +227,41 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     await expectFrame("partida/" + room, "Midway room");
     assert.equal(page.url(), roomUrl);
     assert.equal(state.frames.length, beforeRecovery + 1);
+    // Drop the session while a previously authorized response is in transit.
+    // No peer notification is sent when the browser expires the cookie.
+    for (const hash of ["#my-games", bookmark("partida/" + room)]) {
+      const received = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const frames = state.frames.length;
+      state.holdList = () => {
+        received.resolve();
+        return release.promise;
+      };
+      try {
+        await navigate(page, hash);
+        await received.promise;
+        await context.clearCookies();
+      } finally {
+        state.holdList = null;
+        release.resolve();
+      }
+      if (hash === "#my-games") {
+        await page.locator("[data-pilot-error]").filter({ hasText: "Your session expired." }).waitFor({ state: "attached" });
+        await assertPrivateViewCleared();
+        await activate(retry);
+      } else {
+        await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+        await assertPrivateViewCleared();
+      }
+      assert.equal(state.frames.length, frames);
+      await signIn(page, "host");
+      if (hash === "#my-games") {
+        await hostGame.waitFor();
+        assert.equal(new URL(page.url()).hash, hash);
+      } else {
+        await expectFrame("partida/" + room, "Midway room");
+      }
+    }
     await navigate(page, bookmark("partida/" + privateRoom));
     await expectFrame("partida/" + privateRoom, "Midway room");
 

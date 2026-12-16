@@ -250,9 +250,7 @@ if (demoView) {
         const current = ++navigationId;
         approvedLaunch = null;
         clearFrame();
-        button.disabled = true;
         const signedOut = await signOut();
-        button.disabled = false;
         if (current !== navigationId) return;
         if (!signedOut) {
           if (game) routeStatus.textContent = "We couldn’t sign you out. Try again.";
@@ -653,7 +651,8 @@ function showMyGames() {
 }
 
 async function openVerifiedProfile() {
-  if (await refreshAccess() === true) showMyGames();
+  const current = navigationId;
+  if (await refreshAccess() === true && current === navigationId) showMyGames();
 }
 
 if (playEnabled) {
@@ -674,7 +673,13 @@ if (playEnabled) {
       showSignIn(gameBase, "Use your email to receive a one-time code.", openVerifiedProfile);
     }
   }
-  if (installedMidway) document.querySelector("[data-games-recovery] [data-retry]").addEventListener("click", openAccount);
+  if (installedMidway) {
+    document.querySelector("[data-games-recovery] [data-retry]").addEventListener("click", openAccount);
+    document.querySelector("[data-profile-sign-in] a").addEventListener("click", event => {
+      event.preventDefault();
+      openAccount();
+    });
+  }
   document.querySelector("[data-pilot-login]").addEventListener("click", event => {
     event.preventDefault();
     openAccount();
