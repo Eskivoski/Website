@@ -24,6 +24,13 @@ room listed for their account. Use Core's invitation link to claim the guest
 seat before re-entry from My Games. The Welcome Pack and policies are available
 with subscriptions shown as unavailable in this installation.
 
+If a game loses access, return with the email used to take that seat. Play
+keeps the room bookmark while you sign in. Use **Change account** to sign out
+and try another email, or **Retry** to recheck the current account. The same
+actions are available in My Games, including when the list is empty. Website
+checks the current session and authorized room list before reopening a game.
+Re-entry uses the saved seat and does not redeem an invitation.
+
 Run the selected-file browser check with Node 24, Playwright, Chrome and
 OpenSSL. Set `L02_SCRATCH` to an absolute, existing temporary directory outside
 the checkout. Set `CHROME_BIN` and `OPENSSL_BIN` if needed. The test copies

@@ -56,6 +56,11 @@ main { overflow: auto; }
   padding-block: .4rem;
 }
 .demo-toolbar h2 { font-size: clamp(1.05rem, 3.5vw, 1.65rem); }
+.route-feedback, .demo-view iframe { grid-area: 2 / 1; }
+.route-feedback { align-self: start; }
+.route-feedback:has([data-route-status][hidden]) { display: none; }
+.route-feedback [data-route-status] { margin-block: 1.25rem .75rem; }
+.recovery-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .demo-view iframe {
   display: block;
   width: 100%;

@@ -49,24 +49,28 @@ async function serve(t, tls, host, dir, files) {
   };
   const server = https.createServer(tls, async (req, res) => {
     const { pathname, search } = new URL(req.url, "https://fixture.invalid");
-    const account = req.headers.cookie?.match(/(?:^|; )fixture=(host|guest)(?:;|$)/)?.[1];
+    const account = req.headers.cookie?.match(/(?:^|; )fixture=(host|guest|other)(?:;|$)/)?.[1];
     const view = account && "view-" + account;
     if (pathname === base + "api/access") {
       state.accesses.push(search);
+      if (req.headers["x-midway-view"] && req.headers["x-midway-view"] !== view) {
+        return json(res, {}, 401);
+      }
       if (state.redirectAccess) {
         res.writeHead(302, { Location: foreign + "/redirect" });
         return res.end();
       }
-      const modes = account === "host" ? ["demo", "ai", "pvp"] : account === "guest" ? ["demo"] : [];
+      const modes = account === "host" ? ["demo", "ai", "pvp"] : account ? ["demo"] : [];
       state.modes.push(modes);
       return json(res, { signedIn: Boolean(account), accountSession: Boolean(account), modes,
+        accountEmail: account && account + "@example.test",
         pilotLogin: false, supabaseLogin: true, publicDemo: false, publicPayments: true, scenarioId, ...state.accessPatch },
       200, view && !state.omitView ? { "X-Midway-View": view } : {});
     }
     if (pathname.startsWith(base + "api/access/email/") && req.method === "POST") {
       const operation = pathname.split("/").at(-1);
       const body = JSON.parse(await req.toArray().then(chunks => Buffer.concat(chunks).toString()));
-      const player = body.email === "host@example.test" ? "host" : body.email === "guest@example.test" ? "guest" : null;
+      const player = ["host", "guest", "other"].find(name => body.email === name + "@example.test");
       const cookie = (session, attributes) => ({
         "Set-Cookie": `fixture=${session}; Path=${base}; Secure; HttpOnly; SameSite=Strict${attributes}`
       });
@@ -76,13 +80,16 @@ async function serve(t, tls, host, dir, files) {
       return json(res, {}, 400);
     }
     if (pathname === base + "api/partidas") {
+      if (req.method !== "GET") state.problems.push("Unexpected room creation");
       state.viewChecks.push(Boolean(view && req.headers["x-midway-view"] === view));
       if (!state.viewChecks.at(-1)) return json(res, {}, 401);
       if (state.listStatus !== 200) return json(res, {}, state.listStatus);
+      if (account === "other" || state.unavailable) return json(res, { games: [] });
       const side = account === "host" ? "us" : "jp";
       const scenario = { id: scenarioId, version: 1, ruleset: "aeronaval.midway", rulesVersion: 1 };
       const game = { id: room, scenario, side, mode: "pvp", phase: "play", url: foreign };
       const games = account === "host" ? [game, { ...game, id: privateRoom, mode: "ai" }] : [game];
+      if (state.holdList) await state.holdList();
       return json(res, { games: state.badList ? {} : [...games, { ...game, scenarioId: "other" }] });
     }
     if (pathname.startsWith(base) && !pathname.includes("/api/") && search === query && account) {
@@ -190,8 +197,71 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     assert.equal(await hostGame.getAttribute("href"), bookmark("partida/" + room));
     await activate(hostGame);
     await expectFrame("partida/" + room, "Midway room");
+    const roomUrl = page.url();
+    const retry = page.getByRole("button", { name: "Retry", exact: true });
+    const change = page.getByRole("button", { name: "Change account" });
+    const denied = page.getByText("This game is unavailable for your account.");
+    const assertPrivateViewCleared = async () => {
+      assert.equal(await frame.getAttribute("src"), null);
+      assert.equal(await page.locator("[data-games-list] a").count(), 0);
+      assert.equal(await page.locator("[data-pilot-email]").textContent(), "");
+    };
+
+    // The game client reloads its parent on session loss.
+    await context.clearCookies();
     await page.reload();
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+    await assertPrivateViewCleared();
+    const beforeRecovery = state.frames.length;
+    await signIn(page, "other");
+    await denied.waitFor();
+    await assertLayout(page);
+    await activate(retry);
+    await denied.waitFor();
+    assert.equal(state.frames.length, beforeRecovery);
+    assert.equal(page.url(), roomUrl);
+    await activate(change);
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+    await assertPrivateViewCleared();
+    await signIn(page, "host");
     await expectFrame("partida/" + room, "Midway room");
+    assert.equal(page.url(), roomUrl);
+    assert.equal(state.frames.length, beforeRecovery + 1);
+    // Drop the session while a previously authorized response is in transit.
+    // No peer notification is sent when the browser expires the cookie.
+    for (const hash of ["#my-games", bookmark("partida/" + room)]) {
+      const received = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const frames = state.frames.length;
+      state.holdList = () => {
+        received.resolve();
+        return release.promise;
+      };
+      try {
+        await navigate(page, hash);
+        await received.promise;
+        await context.clearCookies();
+      } finally {
+        state.holdList = null;
+        release.resolve();
+      }
+      if (hash === "#my-games") {
+        await page.locator("[data-pilot-error]").filter({ hasText: "Your session expired." }).waitFor({ state: "attached" });
+        await assertPrivateViewCleared();
+        await activate(retry);
+      } else {
+        await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+        await assertPrivateViewCleared();
+      }
+      assert.equal(state.frames.length, frames);
+      await signIn(page, "host");
+      if (hash === "#my-games") {
+        await hostGame.waitFor();
+        assert.equal(new URL(page.url()).hash, hash);
+      } else {
+        await expectFrame("partida/" + room, "Midway room");
+      }
+    }
     await navigate(page, bookmark("partida/" + privateRoom));
     await expectFrame("partida/" + privateRoom, "Midway room");
 
@@ -217,6 +287,31 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     await expectFrame("partida/" + room, "Midway room");
     assert.ok(state.modes.some(modes => modes.join() === "demo"));
     await assertLayout(page);
+    state.unavailable = true;
+    await page.reload();
+    await denied.waitFor();
+    await openGames(page);
+    const empty = page.getByText("No games are available for this account right now.");
+    await empty.waitFor();
+    assert.equal(await page.locator("[data-games-list] a").count(), 0);
+    state.unavailable = false;
+    await activate(retry);
+    await activate(page.getByRole("link", { name: /Midway · Multiplayer · Japan/ }));
+    await expectFrame("partida/" + room, "Midway room");
+    state.listStatus = 403;
+    await page.reload();
+    await denied.waitFor();
+    state.listStatus = 200;
+    await activate(retry);
+    await expectFrame("partida/" + room, "Midway room");
+    await openGames(page);
+    await activate(change);
+    await signIn(page, "other");
+    await empty.waitFor();
+    await activate(change);
+    await signIn(page, "guest");
+    await activate(page.getByRole("link", { name: /Midway · Multiplayer · Japan/ }));
+    await expectFrame("partida/" + room, "Midway room");
 
     for (const accessPatch of [{ scenarioId: "other" }, { publicDemo: true }, { pilotLogin: true },
       { publicPayments: false }, { accountSession: false }, { modes: ["local"] }]) {

@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-install-1";
+import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-return-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=midway-install-1";
 
@@ -165,6 +165,12 @@ const isSubscriptionView = () => location.hash === "#welcome-pack-subscribe";
 const isWelcomePackView = () => location.hash === "#welcome-pack" || isSubscriptionView();
 const demoView = document.querySelector("#midway-demo");
 let onPeerSessionChange;
+const { refresh: refreshAccess, notifySignedIn, signOut, clearAccount } = (gameBase && enablePilotAccess(
+  gameBase, Boolean(publicBase), () => setMenuOpen(false),
+  { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), installedMidway, routes,
+    onPeerSessionChange: change => onPeerSessionChange?.(change) }
+)) || {};
+
 if (demoView) {
   const content = document.querySelector("main");
   const homepage = content.querySelector("[data-home-view]");
@@ -174,8 +180,10 @@ if (demoView) {
   const title = demoView.querySelector("h2");
 
   const routeStatus = demoView.querySelector("[data-route-status]");
+  const recovery = demoView.querySelector("[data-route-recovery]");
 
   function showFrame(src) {
+    recovery.hidden = true;
     frame.src = src;
     frame.hidden = false;
   }
@@ -199,9 +207,17 @@ if (demoView) {
   }
 
   function signInToReopen(game, current) {
+    if (installedMidway) {
+      clearAccount();
+      recovery.hidden = false;
+    }
     routeStatus.textContent = "Sign in to open this game.";
     showSignIn(signInBase(game.route), "Sign in with your email to return to " + game.route.title + ".", async () => {
       if (current !== navigationId) return;
+      if (installedMidway && game.suffix.startsWith("partida/")) {
+        showCurrentView();
+        return;
+      }
       const signedIn = await refreshAccess();
       if (current !== navigationId) return;
       if (signedIn) showCurrentView();
@@ -225,6 +241,35 @@ if (demoView) {
     signInToReopen(game, current);
   };
 
+  if (playEnabled && installedMidway) {
+    recovery.querySelector("[data-retry]").addEventListener("click", showCurrentView);
+
+    for (const button of content.querySelectorAll("[data-switch-account]")) {
+      button.addEventListener("click", async () => {
+        const game = bookmarkedGame();
+        const current = ++navigationId;
+        approvedLaunch = null;
+        clearFrame();
+        const signedOut = await signOut();
+        if (current !== navigationId) return;
+        if (!signedOut) {
+          if (game) routeStatus.textContent = "We couldn’t sign you out. Try again.";
+          return;
+        }
+        button.focus();
+        if (game) signInToReopen(game, current);
+        else showSignIn(gameBase, "Sign in with the email you used to play.", openVerifiedProfile);
+      });
+    }
+    document.querySelector("[data-pilot-logout]").addEventListener("click", () => {
+      clearFrame();
+      if (bookmarkedGame()) {
+        routeStatus.hidden = recovery.hidden = false;
+        routeStatus.textContent = "Sign in to open this game.";
+      }
+    });
+  }
+
   document.querySelector(".skip-link").addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -234,7 +279,20 @@ if (demoView) {
   async function reopen(game, current) {
     routeStatus.hidden = false;
     routeStatus.textContent = "Checking access…";
+    const unavailable = "This game is unavailable for your account.";
     try {
+      if (installedMidway && game.suffix.startsWith("partida/")) {
+        const result = await refreshAccess({ room: game });
+        if (current !== navigationId || result === undefined) return;
+        if (result === false) return signInToReopen(game, current);
+        if (!result.allowed) {
+          routeStatus.textContent = result.incompatible ? "The game service does not match this scenario." : unavailable;
+          return;
+        }
+        routeStatus.hidden = true;
+        showFrame(game.url.href);
+        return;
+      }
       const { access, viewTag } = await requestAccess(game.route.base, { scenarioId: game.route.id });
       if (current !== navigationId) return;
       if (!acceptsService(game.route, access, viewTag) || access.supabaseLogin !== true) {
@@ -255,14 +313,18 @@ if (demoView) {
         allowed = games.some(row => routes.room(row)?.hash === game.hash);
       }
       if (!allowed) {
-        routeStatus.textContent = "This game is unavailable for your account.";
+        routeStatus.textContent = unavailable;
         return;
       }
       routeStatus.hidden = true;
       showFrame(game.url.href);
     } catch (error) {
-      if (current === navigationId) routeStatus.textContent = error.status === 409
-        ? "This saved game requires a different scenario revision." : "We couldn’t verify access to this game.";
+      if (current !== navigationId) return;
+      if (installedMidway && error.status === 401) return signInToReopen(game, current);
+      routeStatus.textContent = error.status === 409 ? "This saved game requires a different scenario revision." :
+        error.status === 403 ? unavailable : "We couldn’t verify access to this game.";
+    } finally {
+      if (installedMidway && current === navigationId) recovery.hidden = routeStatus.hidden;
     }
   }
 
@@ -286,6 +348,7 @@ if (demoView) {
     if (welcomePack) welcomePack.hidden = !showPack;
     profile.hidden = !showProfile;
     demoView.hidden = !frameSource;
+    recovery.hidden = true;
     routeStatus.hidden = true;
     clearFrame();
     if (frameSource) {
@@ -332,11 +395,6 @@ if (demoView) {
   });
   showCurrentView();
 }
-
-const { refresh: refreshAccess, notifySignedIn } = (gameBase && enablePilotAccess(
-  gameBase, Boolean(publicBase), () => setMenuOpen(false),
-  { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), installedMidway, routes, onPeerSessionChange }
-)) || {};
 
 function discardSignIn() {
   if (!signInAttempt) return;
@@ -593,7 +651,8 @@ function showMyGames() {
 }
 
 async function openVerifiedProfile() {
-  if (await refreshAccess() === true) showMyGames();
+  const current = navigationId;
+  if (await refreshAccess() === true && current === navigationId) showMyGames();
 }
 
 if (playEnabled) {
@@ -602,11 +661,24 @@ if (playEnabled) {
     approvedLaunch = null;
   });
   async function openAccount() {
+    if (installedMidway && routes.fromHash(location.hash)?.suffix.startsWith("partida/")) {
+      onPeerSessionChange("signed-out");
+      return;
+    }
+    const current = navigationId;
     const signedIn = await refreshAccess();
+    if (current !== navigationId) return;
     if (signedIn === true) showMyGames();
     if (signedIn === false) {
       showSignIn(gameBase, "Use your email to receive a one-time code.", openVerifiedProfile);
     }
+  }
+  if (installedMidway) {
+    document.querySelector("[data-games-recovery] [data-retry]").addEventListener("click", openAccount);
+    document.querySelector("[data-profile-sign-in] a").addEventListener("click", event => {
+      event.preventDefault();
+      openAccount();
+    });
   }
   document.querySelector("[data-pilot-login]").addEventListener("click", event => {
     event.preventDefault();
