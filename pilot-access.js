@@ -32,6 +32,15 @@ export async function requestAccess(base, { scenarioId, signal, viewTag } = {}) 
   return { access: await response.json(), viewTag: response.headers.get(viewHeader) };
 }
 
+export function matchesInstalledMidway(access, viewTag) {
+  return access?.scenarioId === "midway-1942" && access.supabaseLogin === true &&
+    access.pilotLogin === false && access.publicDemo === false && access.publicPayments === true &&
+    Array.isArray(access.modes) && access.modes.every(mode => modes.has(mode)) &&
+    (access.signedIn === true
+      ? access.accountSession === true && Boolean(viewTag)
+      : access.signedIn === false && typeof access.accountSession === "boolean" && access.modes.length === 0);
+}
+
 function gameEntry(target, game, embeddedGames) {
   const entry = document.createElement("li");
   const link = document.createElement("a");
@@ -111,7 +120,7 @@ export function enableEmailForm(form, base, onSignIn, signal) {
 }
 
 export function enablePilotAccess(base, publicDemo, onSignedIn,
-    { modalSignIn = false, familyPilot = false, routes, onPeerSessionChange }) {
+    { modalSignIn = false, familyPilot = false, installedMidway = false, routes, onPeerSessionChange }) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
@@ -125,7 +134,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   const profileSignIn = document.querySelector("[data-profile-sign-in]");
   const list = panel?.querySelector("[data-games-list]");
   const status = panel?.querySelector("[data-games-status]");
-  const copies = [...document.querySelectorAll(publicDemo ? "[data-public-copy]" : "[data-pilot-copy]")]
+  const copyKey = installedMidway ? "installedCopy" : publicDemo ? "publicCopy" : "pilotCopy";
+  const copySelector = installedMidway ? "[data-installed-copy]" : publicDemo ? "[data-public-copy]" : "[data-pilot-copy]";
+  const copies = [...document.querySelectorAll(copySelector)]
     .map(node => [node, node.textContent]);
   const demo = document.querySelector("[data-midway-demo]");
   const originalDemoHref = demo?.getAttribute("href");
@@ -137,7 +148,6 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   function showCopy(enabled) {
     if (fallback) fallback.hidden = enabled;
     for (const [node, original] of copies) {
-      const copyKey = publicDemo ? "publicCopy" : "pilotCopy";
       const copy = (familyPilot && node.dataset.familyPilotCopy) || node.dataset[copyKey];
       node.textContent = enabled ? copy : original;
     }
@@ -181,6 +191,12 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
       const { access } = current;
       viewTag = current.viewTag;
       if (signal.aborted) return;
+      if (installedMidway && !matchesInstalledMidway(access, viewTag)) {
+        showAccount(false);
+        showCopy(false);
+        showError("Midway sign-in is currently unavailable.");
+        return;
+      }
       const paymentsEnabled = access.publicPayments === true && access.publicDemo === false;
       const demoOnly = access.publicDemo === true && !access.publicPayments;
       if (publicDemo && (access.supabaseLogin !== true || access.pilotLogin !== false ||
@@ -191,7 +207,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
         return;
       }
       showCopy(true);
-      if (paymentsEnabled && !familyPilot) {
+      if (paymentsEnabled && !familyPilot && !installedMidway) {
         for (const [node] of copies) {
           if (node.dataset.subscriptionCopy) node.textContent = node.dataset.subscriptionCopy;
         }
@@ -208,14 +224,15 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
       if (gameAccess && paymentsEnabled) {
         gameAccess.textContent = access.modes.includes("ai") && access.modes.includes("pvp")
           ? "Midway demo, AI and multiplayer are available."
-          : "Your account has access to the free Midway demo.";
+          : installedMidway ? "Join a multiplayer game through a host’s invitation."
+            : "Your account has access to the free Midway demo.";
         gameAccess.hidden = false;
       }
     } catch {
       if (!signal.aborted) {
         showAccount(false);
-        if (publicDemo) showCopy(false);
-        else showError("We couldn’t check your sign-in. Refresh the page to try again.");
+        if (publicDemo || installedMidway) showCopy(false);
+        if (!publicDemo) showError("We couldn’t check your sign-in. Refresh the page to try again.");
       }
       return;
     }
@@ -224,6 +241,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     try {
       const { games } = await request(base, "partidas", { signal, viewTag });
       if (signal.aborted) return;
+      if (!Array.isArray(games)) throw new Error("Invalid saved-game list");
       const saved = games.map(game => ({ game, target: routes.room(game) })).filter(({ target }) => target);
       const localRoutes = new Set(saved.map(({ target }) => target.route).filter(route => route.localOnly));
       const permitted = new Set(await Promise.all([...localRoutes].map(async route => {

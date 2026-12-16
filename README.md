@@ -2,6 +2,40 @@
 
 Working repository for building the Eskivoski Games website.
 
+## Installable Midway website
+
+Serve the release's `Website/` directory as the static root of an HTTPS
+origin, with `index.html` served at `/`. Route `/play/midway/` and its
+descendants to Core on the same origin, keeping the prefix in proxied requests.
+Core uses `PUBLIC_BASE_PATH=/play/midway` and an external configuration for
+verified email sign-in, P1 authorization and persistence.
+
+[The runtime inventory](scripts/midway-runtime-files.json) lists the exact
+source files used for this installation, including the two font licenses. The
+release builder installs `midway-settings.js` as `Website/pilot-settings.js`.
+The installed site derives the fixed game path from the current HTTPS origin.
+Keep the files byte-identical across installations. The development checkout
+continues to use its original `pilot-settings.js` and preview scripts.
+
+Play requires a matching Midway P1 service with email sign-in and both demo-only
+and pilot-reference login disabled. My Games uses the verified session and its
+view tag to load Core's authorized room list. A sponsored guest can reopen a
+room listed for their account. Use Core's invitation link to claim the guest
+seat before re-entry from My Games. The Welcome Pack and policies are available
+with subscriptions shown as unavailable in this installation.
+
+Run the selected-file browser check with Node 24, Playwright, Chrome and
+OpenSSL. Set `L02_SCRATCH` to an absolute, existing temporary directory outside
+the checkout. Set `CHROME_BIN` and `OPENSSL_BIN` if needed. The test copies
+the exact inventory once, creates a disposable TLS certificate and serves the
+same copy from two loopback HTTPS origins with dynamically allocated ports.
+Its HTTP fixture simulates P1 responses and existing room memberships. Use the
+integrated Core acceptance test to verify real room creation and invitations.
+
+```sh
+node --test --test-concurrency=1 tests/midway-install-browser.cjs tests/scenario-routes.test.mjs tests/scenario-browser.cjs tests/family-pilot-browser.cjs
+```
+
 ## Interactive preview
 
 Serve this checkout with any static HTTP server. The homepage does not require a build step.

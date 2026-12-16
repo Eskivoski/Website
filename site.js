@@ -1,18 +1,21 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, request, requestAccess } from "./pilot-access.js?v=play-account-switch-1";
+import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-install-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
-import * as midwaySettings from "./pilot-settings.js?v=public-1";
+import * as midwaySettings from "./pilot-settings.js?v=midway-install-1";
 
-const pilotBase = midwaySettings.midwayPilot ? new URL("../", location.href) : null;
-const publicBase = midwaySettings.publicMidwayOrigin === location.origin ? new URL("/play/midway/", location.origin) : null;
-const gameBase = pilotBase || publicBase;
+const installedMidway = midwaySettings.installedMidway === true;
+const pilotBase = !installedMidway && midwaySettings.midwayPilot ? new URL("../", location.href) : null;
+const publicBase = !installedMidway && midwaySettings.publicMidwayOrigin === location.origin
+  ? new URL("/play/midway/", location.origin) : null;
+const installedBase = installedMidway && location.protocol === "https:" ? new URL("/play/midway/", location.origin) : null;
+const gameBase = pilotBase || publicBase || installedBase;
 let navigationId = 0;
 let approvedLaunch;
 
 const dialog = document.querySelector("[data-play-login]");
 const signInTemplate = dialog?.querySelector(".play-login-form").cloneNode(true);
 let signInAttempt;
-const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : publicBase));
+const playEnabled = Boolean(dialog && (pilotBase ? midwaySettings.scenarioPlay === true : gameBase));
 const historicalPilot = playEnabled && pilotBase && midwaySettings.historicalPilot === true;
 const localPilotScenario = playEnabled && pilotBase && midwaySettings.localPilotScenario;
 const playCatalog = historicalPilot ? scenarios.map(scenario => scenario.cardArtwork === "scenario-battle-of-britain"
@@ -187,6 +190,14 @@ if (demoView) {
     frame = blank;
   }
 
+  function bookmarkedGame() {
+    if (!playEnabled) return null;
+    if (installedMidway && location.hash === "#midway-demo") {
+      return destination(routes.get("midway-1942"), "demo");
+    }
+    return routes.fromHash(location.hash);
+  }
+
   function signInToReopen(game, current) {
     routeStatus.textContent = "Sign in to open this game.";
     showSignIn(signInBase(game.route), "Sign in with your email to return to " + game.route.title + ".", async () => {
@@ -202,7 +213,7 @@ if (demoView) {
     const current = ++navigationId;
     approvedLaunch = null;
     discardSignIn();
-    const game = playEnabled && routes.fromHash(location.hash);
+    const game = bookmarkedGame();
     if (!game) return;
     if (change === "signed-in") {
       showCurrentView();
@@ -224,9 +235,9 @@ if (demoView) {
     routeStatus.hidden = false;
     routeStatus.textContent = "Checking access…";
     try {
-      const { access, viewTag } = await scenarioAccess(game.route);
+      const { access, viewTag } = await requestAccess(game.route.base, { scenarioId: game.route.id });
       if (current !== navigationId) return;
-      if (!matchesService(game.route, access, publicBase) || access.supabaseLogin !== true) {
+      if (!acceptsService(game.route, access, viewTag) || access.supabaseLogin !== true) {
         routeStatus.textContent = "The game service does not match this scenario.";
         return;
       }
@@ -257,10 +268,11 @@ if (demoView) {
 
   function showCurrentView() {
     const current = ++navigationId;
-    const game = playEnabled ? routes.fromHash(location.hash) : null;
+    const game = bookmarkedGame();
+    if (game && location.hash === "#midway-demo") history.replaceState(history.state, "", game.hash);
     const approved = approvedLaunch === location.hash;
     approvedLaunch = null;
-    const legacyDemo = location.hash === "#midway-demo";
+    const legacyDemo = !installedMidway && location.hash === "#midway-demo";
     const frameSource = game?.url.href || (legacyDemo
       ? gameBase ? new URL("demo", gameBase).href : frame.dataset.demoSrc
       : null);
@@ -311,19 +323,19 @@ if (demoView) {
     ++navigationId;
     approvedLaunch = null;
     discardSignIn();
-    if (event.persisted && playEnabled && routes.fromHash(location.hash)) {
+    if (event.persisted && bookmarkedGame()) {
       clearFrame();
     }
   });
   addEventListener("pageshow", event => {
-    if (event.persisted && playEnabled && routes.fromHash(location.hash)) showCurrentView();
+    if (event.persisted && bookmarkedGame()) showCurrentView();
   });
   showCurrentView();
 }
 
 const { refresh: refreshAccess, notifySignedIn } = (gameBase && enablePilotAccess(
-  gameBase, !pilotBase, () => setMenuOpen(false),
-  { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), routes, onPeerSessionChange }
+  gameBase, Boolean(publicBase), () => setMenuOpen(false),
+  { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), installedMidway, routes, onPeerSessionChange }
 )) || {};
 
 function discardSignIn() {
@@ -353,7 +365,7 @@ function showSignIn(base, description, resume) {
   dialog.showModal();
 }
 
-if (gameBase && document.querySelector("[data-pack-purchase]")) {
+if (gameBase && !installedMidway && document.querySelector("[data-pack-purchase]")) {
   const purchase = document.querySelector("[data-pack-purchase]");
   const buy = purchase.querySelector("[data-pack-buy]");
   const status = document.querySelector("[data-pack-status]");
@@ -503,7 +515,7 @@ if (gameBase && document.querySelector("[data-pack-purchase]")) {
 }
 
 const legalSeller = document.querySelector("[data-pack-legal-seller]");
-if (gameBase && legalSeller) {
+if (gameBase && !installedMidway && legalSeller) {
   request(gameBase, "welcome-pack/offer").then(({ seller, renewal }) => {
     legalSeller.textContent = `${seller.name} · ${seller.address} · ${seller.email}`;
     if (renewal === "automatic") {
@@ -513,8 +525,8 @@ if (gameBase && legalSeller) {
   }).catch(() => {});
 }
 
-function scenarioAccess(route) {
-  return requestAccess(route.base, { scenarioId: route.id });
+function acceptsService(route, access, viewTag) {
+  return installedMidway ? matchesInstalledMidway(access, viewTag) : access && matchesService(route, access, publicBase);
 }
 
 function signInBase(route) {
@@ -536,9 +548,9 @@ async function startScenario(scenarioId, button, status, demoOnly = false) {
       status.textContent = "This scenario is not available to play yet.";
       return;
     }
-    const { access } = await scenarioAccess(route);
+    const { access, viewTag } = await requestAccess(route.base, { scenarioId: route.id });
     if (current !== navigationId) return;
-    if (!matchesService(route, access, publicBase)) {
+    if (!acceptsService(route, access, viewTag)) {
       status.textContent = "The game service does not match this scenario.";
       return;
     }
