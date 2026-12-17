@@ -120,6 +120,71 @@ function enableRoomLink(action, target, game, session, render) {
   });
 }
 
+function enableRoomDeletion(row, target, session) {
+  const { signal, viewTag, expired, refresh } = session;
+  const { route, suffix } = target;
+  const toggle = row.querySelector(".delete-game");
+  const panel = row.querySelector(".delete-confirmation");
+  const cancel = panel.querySelector("[data-cancel]");
+  const confirm = panel.querySelector("[data-delete]");
+  const status = panel.querySelector("[role=status]");
+  const copy = row.querySelector(".game-action button");
+  const linkId = row.querySelector("a").id;
+  const warning = panel.querySelector("p");
+  warning.id = linkId + "-warning";
+  panel.id = linkId + "-confirmation";
+  toggle.setAttribute("aria-controls", panel.id);
+  toggle.setAttribute("aria-describedby", linkId);
+  for (const button of [cancel, confirm]) button.setAttribute("aria-describedby", linkId + " " + warning.id);
+
+  function show(open) {
+    if (confirm.hasAttribute("aria-disabled")) return;
+    status.textContent = "";
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    (open ? cancel : toggle).focus();
+  }
+  toggle.addEventListener("click", () => show(panel.hidden));
+  cancel.addEventListener("click", () => show(false));
+  panel.addEventListener("keydown", event => {
+    if (event.key === "Escape") show(false);
+  });
+
+  const active = () => !signal.aborted && row.isConnected && !document.hidden && location.hash === "#my-games";
+  confirm.addEventListener("click", async () => {
+    if (panel.hidden || !active() || confirm.hasAttribute("aria-disabled")) return;
+    if (copy?.hasAttribute("aria-busy")) {
+      status.textContent = "Wait for the link to finish copying, then try again.";
+      return;
+    }
+    // Keep focus on the confirmation while blocking repeated activation.
+    confirm.setAttribute("aria-disabled", "true");
+    toggle.disabled = cancel.disabled = true;
+    if (copy) copy.disabled = true;
+    status.textContent = "Deleting game…";
+    try {
+      const account = await currentMidwaySession(route.base, viewTag, signal, route.id);
+      if (!active()) return;
+      if (!account) return expired();
+      const response = await pilotFetch(route.base, `${suffix}/delete`, {
+        data: { scenarioId: route.id, confirm: true }, viewTag, signal
+      });
+      if (response.status !== 200 || (await response.json())?.deleted !== true) {
+        throw new Error("Unconfirmed deletion");
+      }
+      if (active()) await refresh({ deletedView: viewTag });
+    } catch (error) {
+      if (!active()) return;
+      if (error.status === 401) return expired();
+      status.textContent = "Couldn’t confirm deletion. Refresh your games before trying again.";
+    } finally {
+      confirm.removeAttribute("aria-disabled");
+      toggle.disabled = cancel.disabled = false;
+      if (copy) copy.disabled = false;
+    }
+  });
+}
+
 function midwayEntry({ game, target }, session) {
   const row = document.querySelector("#midway-game").content.firstElementChild.cloneNode(true);
   const link = row.querySelector("a");
@@ -152,6 +217,11 @@ function midwayEntry({ game, target }, session) {
     action.querySelector("button").setAttribute("aria-describedby", link.id);
     enableRoomLink(action, target, game, session, render);
   } else action.remove();
+  if (game.role === "host") enableRoomDeletion(row, target, session);
+  else {
+    row.querySelector(".delete-game").remove();
+    row.querySelector(".delete-confirmation").remove();
+  }
   return row;
 }
 
@@ -321,7 +391,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     }
   }
 
-  async function refresh({ room } = {}) {
+  async function refresh({ room, deletedView } = {}) {
     if (signingOut) return;
     // Installed room navigation owns the account check, including on history
     // restoration and peer sign-in. A background refresh must not replace it.
@@ -415,12 +485,15 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
         clearAccount();
         showError("Your session changed. Sign in again.");
       };
-      const rows = installedMidway ? installedGames(entries, { signal, viewTag, expired }) :
+      const rows = installedMidway ? installedGames(entries, { signal, viewTag, expired, refresh }) :
         entries.map(({ game, target }) => gameEntry(target, game, modalSignIn));
       list.replaceChildren(...rows);
       status.textContent = entries.length < games.length ? "Some games are unavailable." :
         entries.length ? "" : installedMidway ? "No games are available for this account right now." :
           "You don’t have any saved games yet.";
+      if (deletedView && deletedView === viewTag) {
+        status.textContent = ("Game deleted. " + status.textContent).trim();
+      }
     } catch (error) {
       if (signal.aborted) return;
       if (error.status === 401) {
