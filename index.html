@@ -6,8 +6,8 @@
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
   <link rel="icon" href="assets/branding/favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="styles.css?v=midway-links-1">
-  <script type="module" src="site.js?v=midway-links-1"></script>
+  <link rel="stylesheet" href="styles.css?v=midway-delete-1">
+  <script type="module" src="site.js?v=midway-delete-1"></script>
   <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
@@ -136,6 +136,18 @@
                   <path d="M4.5 12.5 10 18 20 6.5"/>
                 </svg>
               </button>
+            </div>
+            <button type="button" class="delete-game" title="Delete game" aria-label="Delete game" aria-expanded="false">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+              </svg>
+            </button>
+            <div class="delete-confirmation" hidden>
+              <p>Delete this game permanently for both players? This cannot be undone.</p>
+              <button type="button" class="outline-button" data-cancel>Cancel</button>
+              <button type="button" class="outline-button" data-delete>Delete</button>
+              <span role="status"></span>
             </div>
           </li>
         </template>

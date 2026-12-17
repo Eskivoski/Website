@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-links-1";
+import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-delete-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=midway-install-1";
 

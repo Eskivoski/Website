@@ -225,7 +225,7 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 }
 .saved-game {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 11rem;
+  grid-template-columns: minmax(0, 1fr) 11rem 46px;
   align-items: center;
   gap: 1.3rem;
   padding: .875rem 1.125rem .875rem .875rem;
@@ -253,7 +253,7 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   color: #ffdaaa;
   font-weight: 600;
 }
-.game-action button {
+.game-action button, .delete-game {
   display: grid;
   place-items: center;
   flex: none;
@@ -273,6 +273,31 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 .game-action:is(.copied, .failed) .game-action-label { display: none; }
 .game-action [role=status]:empty { position: absolute; }
 .game-action.copied path:first-child, .game-action:not(.copied) path:last-child { display: none; }
+.delete-game {
+  grid-column: 3;
+  align-self: center;
+  color: #ffbdad;
+  background: #352a31;
+  border-color: #b48681;
+}
+.delete-game:hover, .delete-game[aria-expanded=true], .delete-confirmation [data-delete] {
+  background: #872e2b;
+  border-color: #ffbdad;
+}
+.delete-confirmation {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  padding-top: .875rem;
+  border-top: 1px solid #536674;
+}
+.delete-confirmation p { flex: 1 1 18rem; }
+.delete-confirmation button { cursor: pointer; }
+.delete-confirmation [role=status] { flex-basis: 100%; color: #ffbdad; }
+.delete-confirmation [role=status]:empty { position: absolute; }
+.saved-game button:is(:disabled, [aria-disabled=true]) { opacity: .65; cursor: wait; }
 @media (max-width: 850px) {
   .saved-game, .saved-game a { gap: .75rem; }
   .saved-game a { grid-template-columns: minmax(0, 1fr) 11rem; }
@@ -282,14 +307,19 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   #my-games:has(.game-group) .section-title { font-size: .8125rem; }
   .game-group h2 { font-size: .875rem; }
   .game-group + li { margin-top: 1.5rem; }
-  .saved-game { grid-template-columns: minmax(0, 1fr) auto; gap: .3rem; padding: .875rem .75rem; }
+  .saved-game { grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; padding: .875rem .75rem; }
+  .saved-game a { grid-column: 1 / -1; }
+  .saved-game:has(.delete-game) a { grid-column: 1 / 3; }
+  .saved-game:has(.game-action) a { grid-column: 1; }
+  .delete-confirmation p { flex-basis: 100%; }
   .saved-game a { grid-template-columns: 1fr; gap: .4375rem; }
   .saved-game h3 { font-size: 1.125rem; margin-bottom: .125rem; }
   .saved-game a, .saved-game strong { font-size: .9375rem; line-height: 1.28; }
   .game-action {
     flex-direction: column-reverse;
     gap: .375rem;
-    width: 5rem;
+    width: 4.5rem;
+    overflow-wrap: anywhere;
     font-size: .875rem;
     line-height: 1.1;
     text-align: center;
@@ -298,7 +328,7 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
 }
 @media (max-width: 370px) {
   .saved-game a span { font-size: .875rem; }
-  .game-action { width: 4rem; }
+  .game-action { width: 3.25rem; }
 }
 
 .scenario-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }

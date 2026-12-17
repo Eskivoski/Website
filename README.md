@@ -30,6 +30,12 @@ back in. The check mark confirms a successful clipboard write. Select the
 game itself to reopen your own seat. Guests can also return through
 **Games I joined** without using a link.
 
+Hosts can delete a game in any mode or phase. Choose the trash button in
+**Games I host** and review the warning in that row. **Cancel** or Escape
+keeps the game. **Delete** permanently removes it for both players. Website
+checks the current session, sends a confirmed request with its view tag and
+reloads the authorized list after Core confirms deletion.
+
 The installed list groups Midway rows by `role` and uses `joined` and `paused`
 from Core. Rows without a role retain their original re-entry link. Only a
 host's unfinished multiplayer game offers a copy action. It posts the

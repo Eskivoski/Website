@@ -93,6 +93,21 @@ async function serve(t, tls, host, dir, files) {
       if (state.holdList) await state.holdList();
       return json(res, { games: state.badList ? {} : [...games, { ...game, scenarioId: "other" }] });
     }
+    if (pathname.endsWith("/delete")) {
+      state.deletions++;
+      const body = Buffer.concat(await req.toArray()).toString();
+      if (pathname !== base + "api/partida/" + privateRoom + "/delete" || search || req.method !== "POST" ||
+          req.headers["x-midway"] !== "1" || req.headers["content-type"] !== "application/json" ||
+          body !== JSON.stringify({ scenarioId, confirm: true }) || account !== "host" ||
+          req.headers["x-midway-view"] !== view) {
+        state.problems.push("Unexpected deletion request");
+        return json(res, {}, 401);
+      }
+      if (state.deleteError) return json(res, { deleted: false }, state.deleteError);
+      if (state.holdDelete) await state.holdDelete();
+      state.rooms = state.rooms.filter(game => game.id !== privateRoom);
+      return json(res, { deleted: true });
+    }
     if (pathname === base + "api/partida/" + room + "/link" ||
         pathname === base + "api/partida/" + pausedRoom + "/link") {
       const body = Buffer.concat(await req.toArray()).toString();
@@ -150,6 +165,68 @@ async function assertLayout(page) {
   }));
 }
 
+async function checkDeletion(page, state, activate) {
+  const list = page.locator("[data-games-list]");
+  const trash = list.getByRole("button", { name: "Delete game", exact: true });
+  const cancel = list.getByRole("button", { name: "Cancel" });
+  const confirm = list.getByRole("button", { name: "Delete", exact: true });
+  const ai = list.locator("li.saved-game").filter({ hasText: "Against the computer" });
+  const trigger = ai.getByRole("button", { name: "Delete game" });
+  const focused = locator => locator.evaluate(node => document.activeElement === node);
+  state.deletions = 0;
+  assert.equal(await trash.count(), 5);
+  assert.equal(await list.locator(".game-group").last().locator("button").count(), 0);
+  assert.ok((await trigger.boundingBox()).width >= 44);
+  await activate(trash.first());
+  await list.getByText(/permanently for both players/).first().waitFor();
+  assert.ok(await focused(cancel));
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await assertLayout(page);
+  await activate(cancel);
+  assert.ok(await focused(trash.first()));
+  await activate(trigger);
+  await cancel.press("Escape");
+  assert.ok(await focused(trigger));
+  assert.equal(state.deletions, 0);
+
+  await activate(trigger);
+  state.deleteError = 200;
+  await activate(confirm);
+  const failure = ai.getByText(/Couldn’t confirm deletion/);
+  await failure.waitFor();
+  assert.equal(await trash.count(), 5);
+  await assertLayout(page);
+  await activate(cancel);
+  state.deleteError = 403;
+  await activate(trigger);
+  await activate(confirm);
+  await failure.waitFor();
+  assert.equal(state.deletions, 2);
+  assert.ok(await focused(confirm));
+  state.deleteError = null;
+  const received = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  state.holdDelete = () => {
+    received.resolve();
+    return release.promise;
+  };
+  try {
+    await confirm.evaluate(button => { button.click(); button.click(); });
+    await received.promise;
+    assert.equal(await confirm.getAttribute("aria-disabled"), "true");
+    assert.ok(await cancel.isDisabled());
+  } finally {
+    state.holdDelete = null;
+    release.resolve();
+  }
+  await page.locator("[data-games-status]").filter({ hasText: "Game deleted." }).waitFor();
+  assert.equal(state.deletions, 3);
+  assert.ok(await focused(page.locator("#my-games-title")));
+  assert.equal(await ai.count(), 0);
+  assert.equal(await trash.count(), 4);
+  assert.equal(await list.getByRole("link").count(), 5);
+}
+
 async function checkRoomLinks(page, origin, state, mobile, activate, openGames) {
   const game = { id: room, scenarioId, role: "host", mode: "pvp", side: "us", phase: "setup",
     updatedAt: Date.UTC(2026, 11, 17, 10, 15), joined: false, paused: false, url: foreign };
@@ -170,10 +247,11 @@ async function checkRoomLinks(page, origin, state, mobile, activate, openGames) 
   await list.getByRole("heading", { name: "Games I host" }).waitFor();
   await list.getByRole("heading", { name: "Games I joined" }).waitFor();
   assert.equal(await list.getByRole("link").count(), 6);
-  assert.equal(await list.getByRole("button").count(), 2);
+  assert.equal(await list.getByRole("button", { name: /^Copy / }).count(), 2);
   for (const text of ["Waiting for opponent", "Paused", "In progress", "Finished", "Against the computer", "Demo"]) {
     assert.ok(await list.getByText(text, { exact: false }).first().isVisible());
   }
+  await checkDeletion(page, state, activate);
   const invite = list.getByRole("button", { name: "Copy invitation" });
   const back = list.getByRole("button", { name: "Copy return link" });
   const copied = list.getByText("Link copied", { exact: true });
@@ -243,6 +321,17 @@ async function checkRoomLinks(page, origin, state, mobile, activate, openGames) 
   assert.equal(await list.getByRole("button").count(), 0);
   assert.deepEqual(await writes(), [invitation, invitation, returning, updated]);
   assert.ok(await page.locator("#my-games-title").evaluate(node => document.activeElement === node));
+  state.rooms = null;
+  await page.context().addCookies(cookies);
+  // A cookie switch between opening the confirmation and submitting must prevent the POST.
+  state.rooms = [game];
+  await activate(page.getByRole("button", { name: "Retry" }));
+  await activate(list.getByRole("button", { name: "Delete game" }));
+  await page.context().addCookies([{ ...cookies.find(item => item.name === "fixture"), value: "guest" }]);
+  await activate(list.getByRole("button", { name: "Delete", exact: true }));
+  await page.locator("[data-profile-sign-in]").waitFor();
+  assert.equal(state.deletions, 3);
+  assert.equal(await list.locator("button").count(), 0);
   state.rooms = null;
   await page.context().addCookies(cookies);
 }
