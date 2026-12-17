@@ -57,6 +57,128 @@ function gameEntry(target, game, embeddedGames) {
   return entry;
 }
 
+async function currentMidwaySession(base, viewTag, signal, scenarioId) {
+  const latest = await requestAccess(base, { signal, viewTag, scenarioId });
+  return matchesInstalledMidway(latest.access, latest.viewTag) && latest.access.signedIn &&
+    latest.viewTag === viewTag ? latest.access : null;
+}
+
+function enableRoomLink(action, target, game, session, render) {
+  const { signal, viewTag, expired } = session;
+  const { route, suffix, url } = target;
+  const button = action.querySelector("button");
+  const label = action.querySelector(".game-action-label");
+  const status = action.querySelector("[role=status]");
+  const active = () => !signal.aborted && button.isConnected && !document.hidden && location.hash === "#my-games";
+  let timer;
+
+  function reset() {
+    clearTimeout(timer);
+    action.classList.remove("copied", "failed");
+    button.title = game.joined ? "Copy return link" : "Copy invitation";
+    button.setAttribute("aria-label", button.title);
+    label.textContent = button.title;
+    status.textContent = "";
+  }
+
+  reset();
+  button.addEventListener("click", async () => {
+    if (!active() || button.hasAttribute("aria-busy")) return;
+    reset();
+    button.setAttribute("aria-busy", "true");
+    try {
+      const response = await pilotFetch(route.base, `${suffix}/link`, {
+        data: { scenarioId: route.id }, viewTag, signal
+      });
+      const { kind, token } = await response.json();
+      if (response.status !== 200 || !["invite", "return"].includes(kind) ||
+          typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token) ||
+          (game.joined && kind === "invite")) throw new Error("Invalid room link");
+      if (!active()) return;
+      // The account cookie can change while the link response is in flight.
+      const account = await currentMidwaySession(route.base, viewTag, signal, route.id);
+      if (!active()) return;
+      if (!account) return expired();
+      // The guest may have joined since the list was loaded.
+      game.joined = kind === "return";
+      render();
+      reset();
+      await navigator.clipboard.writeText(`${url.href}#${kind}=${token}`);
+      if (!active()) return;
+      action.classList.add("copied");
+      status.textContent = "Link copied";
+      timer = setTimeout(reset, 2000);
+    } catch (error) {
+      if (!active()) return;
+      if (error.status === 401) return expired();
+      action.classList.add("failed");
+      status.textContent = error.status === 403 || error.status === 409
+        ? "Link unavailable. Refresh your games." : "Couldn’t copy. Try again.";
+    } finally {
+      button.removeAttribute("aria-busy");
+    }
+  });
+}
+
+function midwayEntry({ game, target }, session) {
+  const row = document.querySelector("#midway-game").content.firstElementChild.cloneNode(true);
+  const link = row.querySelector("a");
+  link.href = target.hash;
+  link.id = "game-" + game.id;
+  link.querySelector("h3").textContent = target.route.title;
+  const detail = [modes.get(game.mode), sides.get(game.side)].filter(Boolean).join(" · ");
+  link.querySelector("span").textContent = detail;
+  const time = link.querySelector("time");
+  const date = new Date(Number.isFinite(game.updatedAt) ? game.updatedAt : NaN);
+  if (Number.isFinite(date.getTime())) {
+    time.dateTime = date.toISOString();
+    time.title = date.toLocaleString(document.documentElement.lang);
+    time.textContent = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) +
+      " · " + date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+  const multiplayer = game.mode === "pvp";
+  const open = game.phase === "setup" || game.phase === "play";
+  function render() {
+    const phase = phases.get(game.phase);
+    const state = open && multiplayer && game.joined === false ? "Waiting for opponent" :
+      open && game.paused ? "Paused" : phase;
+    link.querySelector("strong").textContent = state;
+    link.title = [target.route.title, detail, state, state !== phase && phase, time.title].filter(Boolean).join(" · ");
+    link.setAttribute("aria-label", link.title);
+  }
+  render();
+  const action = row.querySelector(".game-action");
+  if (game.role === "host" && multiplayer && open && typeof game.joined === "boolean") {
+    action.querySelector("button").setAttribute("aria-describedby", link.id);
+    enableRoomLink(action, target, game, session, render);
+  } else action.remove();
+  return row;
+}
+
+function installedGames(entries, session) {
+  const byRole = new Map([["host", []], ["guest", []]]);
+  const legacy = [];
+  for (const entry of entries) {
+    const { game, target } = entry;
+    if (target.route.id === "midway-1942" && byRole.has(game.role)) byRole.get(game.role).push(entry);
+    // Older services do not report roles. Keep re-entry without guessing ownership.
+    else legacy.push(gameEntry(target, game, true));
+  }
+  const groups = [];
+  for (const [role, games] of byRole) {
+    if (!games.length) continue;
+    const group = document.createElement("li");
+    group.className = "game-group";
+    const heading = document.createElement("h2");
+    heading.textContent = role === "host" ? "Games I host" : "Games I joined";
+    const rows = document.createElement("ul");
+    rows.append(...games.map(entry => midwayEntry(entry, session)));
+    group.append(heading, rows);
+    groups.push(group);
+  }
+  return groups.concat(legacy);
+}
+
 export function enableEmailForm(form, base, onSignIn, signal) {
   const email = form.querySelector('input[type="email"]');
   const code = form.querySelector('input[autocomplete="one-time-code"]');
@@ -207,6 +329,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     pending?.abort();
     pending = new AbortController();
     const { signal } = pending;
+    if (installedMidway && list?.contains(document.activeElement)) {
+      document.querySelector("#my-games-title").focus({ preventScroll: true });
+    }
     list?.replaceChildren();
     if (status) status.textContent = "Loading your games…";
     showError("");
@@ -265,14 +390,13 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
       const saved = games.map(game => ({ game, target: routes.room(game) })).filter(({ target }) => target);
       if (installedMidway) {
         // A delayed list can arrive after the browser switched sessions.
-        const latest = await requestAccess(base, { signal, viewTag, scenarioId: room?.route.id });
+        const latest = await currentMidwaySession(base, viewTag, signal, room?.route.id);
         if (signal.aborted) return;
-        if (!matchesInstalledMidway(latest.access, latest.viewTag) || !latest.access.signedIn ||
-            latest.viewTag !== viewTag) {
+        if (!latest) {
           clearAccount();
           return false;
         }
-        showVerifiedAccount(latest.access);
+        showVerifiedAccount(latest);
       }
       if (room) return { allowed: saved.some(({ target }) => target.hash === room.hash) };
       const localRoutes = new Set(saved.map(({ target }) => target.route).filter(route => route.localOnly));
@@ -286,9 +410,14 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
         }
       })));
       if (signal.aborted) return;
-      const entries = saved.filter(({ target }) => !target.route.localOnly || permitted.has(target.route))
-        .map(({ game, target }) => gameEntry(target, game, modalSignIn));
-      list.replaceChildren(...entries);
+      const entries = saved.filter(({ target }) => !target.route.localOnly || permitted.has(target.route));
+      const expired = () => {
+        clearAccount();
+        showError("Your session changed. Sign in again.");
+      };
+      const rows = installedMidway ? installedGames(entries, { signal, viewTag, expired }) :
+        entries.map(({ game, target }) => gameEntry(target, game, modalSignIn));
+      list.replaceChildren(...rows);
       status.textContent = entries.length < games.length ? "Some games are unavailable." :
         entries.length ? "" : installedMidway ? "No games are available for this account right now." :
           "You don’t have any saved games yet.";

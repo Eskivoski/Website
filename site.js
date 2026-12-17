@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-return-1";
+import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-links-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=midway-install-1";
 
@@ -347,6 +347,11 @@ if (demoView) {
     homepage.hidden = !showHome;
     if (welcomePack) welcomePack.hidden = !showPack;
     profile.hidden = !showProfile;
+    if (installedMidway) {
+      const gamesLink = navigation.querySelector('[href="#my-games"]');
+      if (showProfile) gamesLink.setAttribute("aria-current", "page");
+      else gamesLink.removeAttribute("aria-current");
+    }
     demoView.hidden = !frameSource;
     recovery.hidden = true;
     routeStatus.hidden = true;

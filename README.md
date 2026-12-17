@@ -20,9 +20,22 @@ continues to use its original `pilot-settings.js` and preview scripts.
 Play requires a matching Midway P1 service with email sign-in and both demo-only
 and pilot-reference login disabled. My Games uses the verified session and its
 view tag to load Core's authorized room list. A sponsored guest can reopen a
-room listed for their account. Use Core's invitation link to claim the guest
-seat before re-entry from My Games. The Welcome Pack and policies are available
+room listed for their account. The Welcome Pack and policies are available
 with subscriptions shown as unavailable in this installation.
+
+After creating a multiplayer game, open **My Games** and find it under
+**Games I host**. Choose **Copy invitation** to invite the first opponent.
+Once the seat is taken, **Copy return link** lets the same opponent sign
+back in. The check mark confirms a successful clipboard write. Select the
+game itself to reopen your own seat. Guests can also return through
+**Games I joined** without using a link.
+
+The installed list groups Midway rows by `role` and uses `joined` and `paused`
+from Core. Rows without a role retain their original re-entry link. Only a
+host's unfinished multiplayer game offers a copy action. It posts the
+scenario ID to `api/partida/<id>/link` with the verified view tag and rechecks
+that session before copying. The token stays in the direct Core URL fragment
+on the clipboard. Website never puts it in a bookmark or the page.
 
 If a game loses access, return with the email used to take that seat. Play
 keeps the room bookmark while you sign in. Use **Change account** to sign out
@@ -36,7 +49,7 @@ OpenSSL. Set `L02_SCRATCH` to an absolute, existing temporary directory outside
 the checkout. Set `CHROME_BIN` and `OPENSSL_BIN` if needed. The test copies
 the exact inventory once, creates a disposable TLS certificate and serves the
 same copy from two loopback HTTPS origins with dynamically allocated ports.
-Its HTTP fixture simulates P1 responses and existing room memberships. Use the
+The test simulates P1 responses, existing room memberships and clipboard writes. Use the
 integrated Core acceptance test to verify real room creation and invitations.
 
 ```sh
