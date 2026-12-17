@@ -15,6 +15,7 @@ const scenarioId = "midway-1942";
 const query = "?scenarioId=" + scenarioId;
 const room = "a".repeat(24);
 const privateRoom = "b".repeat(24);
+const pausedRoom = "c".repeat(24);
 const foreign = "https://foreign.invalid";
 const target = suffix => base + suffix + query;
 const bookmark = suffix => "#play=" + encodeURIComponent(target(suffix));
@@ -88,9 +89,22 @@ async function serve(t, tls, host, dir, files) {
       const side = account === "host" ? "us" : "jp";
       const scenario = { id: scenarioId, version: 1, ruleset: "aeronaval.midway", rulesVersion: 1 };
       const game = { id: room, scenario, side, mode: "pvp", phase: "play", url: foreign };
-      const games = account === "host" ? [game, { ...game, id: privateRoom, mode: "ai" }] : [game];
+      const games = state.rooms ?? (account === "host" ? [game, { ...game, id: privateRoom, mode: "ai" }] : [game]);
       if (state.holdList) await state.holdList();
       return json(res, { games: state.badList ? {} : [...games, { ...game, scenarioId: "other" }] });
+    }
+    if (pathname === base + "api/partida/" + room + "/link" ||
+        pathname === base + "api/partida/" + pausedRoom + "/link") {
+      const body = Buffer.concat(await req.toArray()).toString();
+      if (search || req.method !== "POST" || req.headers["x-midway"] !== "1" ||
+          req.headers["content-type"] !== "application/json" || body !== JSON.stringify({ scenarioId }) ||
+          account !== "host" || req.headers["x-midway-view"] !== view) {
+        state.problems.push("Unexpected link request");
+        return json(res, {}, 401);
+      }
+      if (state.holdLink) await state.holdLink();
+      const kind = pathname.includes(pausedRoom) ? "return" : "invite";
+      return json(res, state.linkResponse ?? { kind, token: (kind === "invite" ? "1" : "2").repeat(64) });
     }
     if (pathname.startsWith(base) && !pathname.includes("/api/") && search === query && account) {
       state.frames.push(pathname + search);
@@ -134,6 +148,103 @@ async function assertLayout(page) {
     await document.fonts.ready;
     return [...document.fonts].every(font => font.status !== "error");
   }));
+}
+
+async function checkRoomLinks(page, origin, state, mobile, activate, openGames) {
+  const game = { id: room, scenarioId, role: "host", mode: "pvp", side: "us", phase: "setup",
+    updatedAt: Date.UTC(2026, 11, 17, 10, 15), joined: false, paused: false, url: foreign };
+  const playing = { ...game, joined: true, phase: "play", side: "jp" };
+  state.rooms = [game, { ...playing, id: pausedRoom, paused: true },
+    { ...playing, id: "d".repeat(24), role: "guest", side: "us" },
+    { ...playing, id: "e".repeat(24), phase: "end" },
+    { ...playing, id: privateRoom, mode: "ai" }, { ...game, id: "f".repeat(24), mode: "demo" }];
+  await page.evaluate(() => {
+    window.copies = [];
+    navigator.clipboard.writeText = async value => {
+      if (window.denyCopy) throw new DOMException("Denied", "NotAllowedError");
+      window.copies.push(value);
+    };
+  });
+  await openGames(page);
+  const list = page.locator("[data-games-list]");
+  await list.getByRole("heading", { name: "Games I host" }).waitFor();
+  await list.getByRole("heading", { name: "Games I joined" }).waitFor();
+  assert.equal(await list.getByRole("link").count(), 6);
+  assert.equal(await list.getByRole("button").count(), 2);
+  for (const text of ["Waiting for opponent", "Paused", "In progress", "Finished", "Against the computer", "Demo"]) {
+    assert.ok(await list.getByText(text, { exact: false }).first().isVisible());
+  }
+  const invite = list.getByRole("button", { name: "Copy invitation" });
+  const back = list.getByRole("button", { name: "Copy return link" });
+  const copied = list.getByText("Link copied", { exact: true });
+  const invitation = origin + target("partida/" + room) + "#invite=" + "1".repeat(64);
+  const returning = origin + target("partida/" + pausedRoom) + "#return=" + "2".repeat(64);
+  const writes = () => page.evaluate(() => window.copies);
+  await assertLayout(page);
+  assert.ok((await invite.boundingBox()).width >= 44);
+  await activate(invite);
+  await copied.waitFor();
+  if (!mobile) assert.ok(await invite.evaluate(button => button === document.activeElement));
+  assert.deepEqual(await writes(), [invitation]);
+  await page.waitForTimeout(1100);
+  await activate(invite);
+  await page.waitForFunction(() => window.copies.length === 2);
+  await page.waitForTimeout(1050);
+  assert.ok(await copied.isVisible());
+  await copied.waitFor({ state: "hidden", timeout: 1600 });
+  await activate(back);
+  await copied.waitFor();
+  await assertLayout(page);
+  assert.deepEqual(await writes(), [invitation, invitation, returning]);
+  assert.equal(new URL(page.url()).hash, "#my-games");
+  assert.doesNotMatch(await page.content(), /#(?:invite|return)=/);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+
+  await page.evaluate(() => { window.denyCopy = true; });
+  await activate(back);
+  await list.getByText("Couldn’t copy. Try again.").waitFor();
+  assert.equal(await copied.count(), 0);
+  await assertLayout(page);
+  await page.evaluate(() => { window.denyCopy = false; });
+  state.linkResponse = { kind: "invite", token: "A".repeat(64) };
+  await activate(invite);
+  await list.getByText("Couldn’t copy. Try again.").nth(1).waitFor();
+  assert.equal(await copied.count(), 0);
+  assert.deepEqual(await writes(), [invitation, invitation, returning]);
+
+  // The seat was taken after the last list refresh. Use the server's current link kind.
+  state.linkResponse = { kind: "return", token: "3".repeat(64) };
+  await activate(invite);
+  await copied.waitFor();
+  assert.equal(await invite.count(), 0);
+  assert.equal(await back.count(), 2);
+  const updated = origin + target("partida/" + room) + "#return=" + "3".repeat(64);
+  assert.deepEqual(await writes(), [invitation, invitation, returning, updated]);
+  state.linkResponse = null;
+
+  // Change the cookie without a peer notification during a previously authorized POST.
+  const cookies = await page.context().cookies();
+  const received = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  state.holdLink = () => {
+    received.resolve();
+    return release.promise;
+  };
+  try {
+    await activate(back.nth(1));
+    await received.promise;
+    await page.context().addCookies([{ ...cookies.find(item => item.name === "fixture"), value: "guest" }]);
+  } finally {
+    state.holdLink = null;
+    release.resolve();
+  }
+  await page.locator("[data-profile-sign-in]").waitFor();
+  assert.equal(await list.getByRole("link").count(), 0);
+  assert.equal(await list.getByRole("button").count(), 0);
+  assert.deepEqual(await writes(), [invitation, invitation, returning, updated]);
+  assert.ok(await page.locator("#my-games-title").evaluate(node => document.activeElement === node));
+  state.rooms = null;
+  await page.context().addCookies(cookies);
 }
 
 async function checkOrigin(t, browser, { origin, state }, mobile) {
@@ -193,11 +304,15 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     await assertLayout(page);
     await openGames(page);
     await page.getByText("Some games are unavailable.").waitFor();
+    assert.equal(await page.locator("[data-games-list] button").count(), 0);
     const hostGame = page.getByRole("link", { name: /Midway · Multiplayer · United States/ });
     assert.equal(await hostGame.getAttribute("href"), bookmark("partida/" + room));
     await activate(hostGame);
     await expectFrame("partida/" + room, "Midway room");
     const roomUrl = page.url();
+    await checkRoomLinks(page, origin, state, mobile, activate, openGames);
+    await page.goto(roomUrl);
+    await expectFrame("partida/" + room, "Midway room");
     const retry = page.getByRole("button", { name: "Retry", exact: true });
     const change = page.getByRole("button", { name: "Change account" });
     const denied = page.getByText("This game is unavailable for your account.");
@@ -362,7 +477,7 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     assert.ok(state.viewChecks.length > 0 && state.viewChecks.every(Boolean));
     assert.deepEqual(state.problems, []);
     assert.deepEqual(unexpected, []);
-    t.diagnostic(`${new URL(origin).hostname}, ${mobile ? "320px touch" : "1440px keyboard"}: host and guest, account changes, service errors, policies and local assets`);
+    t.diagnostic(`${new URL(origin).hostname}, ${mobile ? "320px touch" : "1440px keyboard"}: host and guest, room links, account changes, service errors, policies and local assets`);
   } finally {
     await context.close();
   }
