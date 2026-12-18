@@ -633,7 +633,7 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
   }
 }
 
-test("the selected Midway Website files work unchanged at two HTTPS origins", { timeout: 120000 }, async t => {
+test("the selected Midway Website files work unchanged at two HTTPS origins", async t => {
   const scratch = process.env.L02_SCRATCH;
   assert.ok(scratch && path.isAbsolute(scratch), "Set L02_SCRATCH to an absolute temporary directory");
   const dir = fs.mkdtempSync(path.join(scratch, "website-install-"));
@@ -649,6 +649,8 @@ test("the selected Midway Website files work unchanged at two HTTPS origins", { 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   t.after(() => browser.close());
   for (const [host, mobile] of [["127.0.0.1", false], ["localhost", true]]) {
-    await checkOrigin(t, browser, await serve(t, tls, host, installed, files), mobile);
+    await t.test(mobile ? "Mobile touch" : "Desktop mouse and keyboard", { timeout: 120000 }, async test => {
+      await checkOrigin(test, browser, await serve(test, tls, host, installed, files), mobile);
+    });
   }
 });
