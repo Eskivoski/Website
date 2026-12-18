@@ -6,13 +6,15 @@
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
   <link rel="icon" href="assets/branding/favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="styles.css?v=midway-delete-1">
-  <script type="module" src="site.js?v=midway-delete-1"></script>
+  <link rel="stylesheet" href="styles.css?v=midway-bars-1">
+  <script type="module" src="site.js?v=midway-bars-1"></script>
   <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
-  <header class="site-header">
+  <div class="game-edge">
+  <button class="game-edge-toggle" type="button" aria-label="Website header" aria-controls="site-header" aria-expanded="false" hidden><span aria-hidden="true">Website header</span></button>
+  <header class="site-header" id="site-header">
     <div class="page-width header-layout">
       <a class="brand" href="index.html" aria-label="Eskivoski Games home">
         <img class="brand-emblem" src="assets/branding/eskivoski-1024.webp" width="60" height="60" alt="">
@@ -42,6 +44,7 @@
       </nav>
     </div>
   </header>
+  </div>
 
   <main id="main-content" tabindex="-1">
     <div data-home-view>
@@ -176,7 +179,8 @@
     </section>
   </main>
 
-  <footer class="site-footer">
+  <div class="game-edge">
+  <footer class="site-footer" id="site-footer">
     <nav class="page-width footer-nav" aria-label="Policies and preferences">
       <a href="policies.html#legal-notice">Legal Notice</a>
       <a href="policies.html#privacy">Privacy</a>
@@ -185,6 +189,8 @@
       <a href="policies.html#cookie-settings" data-cookie-trigger>Cookie Settings</a>
     </nav>
   </footer>
+  <button class="game-edge-toggle" type="button" aria-label="Website footer" aria-controls="site-footer" aria-expanded="false" hidden><span aria-hidden="true">Website footer</span></button>
+  </div>
   <dialog class="cookie-preferences" aria-labelledby="cookies-title" aria-describedby="cookies-description" data-cookie-dialog>
     <div class="cookie-dialog-layout">
       <div>
