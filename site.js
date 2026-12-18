@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-delete-1";
+import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-bars-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=midway-install-1";
 
@@ -181,6 +181,52 @@ if (demoView) {
 
   const routeStatus = demoView.querySelector("[data-route-status]");
   const recovery = demoView.querySelector("[data-route-recovery]");
+  const gameEdges = [...document.querySelectorAll(".game-edge")].map(edge => {
+    const button = edge.querySelector(".game-edge-toggle");
+    const bar = document.getElementById(button.getAttribute("aria-controls"));
+    let hovered = false;
+    let pinned = false;
+    const update = () => {
+      const expanded = pinned || hovered || bar.contains(document.activeElement);
+      bar.hidden = !button.hidden && !expanded;
+      button.setAttribute("aria-expanded", String(!button.hidden && expanded));
+      if (bar.hidden && bar.id === "site-header") setMenuOpen(false);
+    };
+    edge.addEventListener("pointerenter", event => {
+      if (button.hidden || event.pointerType !== "mouse") return;
+      hovered = true;
+      update();
+    });
+    edge.addEventListener("pointerleave", () => {
+      hovered = false;
+      update();
+    });
+    bar.addEventListener("focusout", () => queueMicrotask(update));
+    button.addEventListener("click", () => {
+      pinned = bar.hidden;
+      hovered = false;
+      update();
+    });
+    return active => {
+      if (active === !button.hidden) return;
+      hovered = pinned = false;
+      button.hidden = !active;
+      update();
+    };
+  });
+
+  function incomingRoomLink() {
+    if (!installedMidway) return null;
+    const match = /^(#play=[^&]+)&(invite|return)=([a-f0-9]{64})$/.exec(location.hash);
+    const game = match && routes?.fromHash(match[1]);
+    if (!game?.suffix.startsWith("partida/") || game.hash !== match[1]) return null;
+    // Keep the secret in the fragment until Core consumes it. Only the room
+    // bookmark belongs in the parent history.
+    history.replaceState(history.state, "", game.hash);
+    const url = new URL(game.url);
+    url.hash = match[2] + "=" + match[3];
+    return { game, url };
+  }
 
   function showFrame(src) {
     recovery.hidden = true;
@@ -235,7 +281,7 @@ if (demoView) {
       showCurrentView();
       return;
     }
-    title.focus();
+    (installedMidway ? content : title).focus();
     clearFrame();
     routeStatus.hidden = false;
     signInToReopen(game, current);
@@ -330,7 +376,8 @@ if (demoView) {
 
   function showCurrentView() {
     const current = ++navigationId;
-    const game = bookmarkedGame();
+    const incoming = incomingRoomLink();
+    const game = incoming?.game || bookmarkedGame();
     if (game && location.hash === "#midway-demo") history.replaceState(history.state, "", game.hash);
     const approved = approvedLaunch === location.hash;
     approvedLaunch = null;
@@ -356,11 +403,26 @@ if (demoView) {
     recovery.hidden = true;
     routeStatus.hidden = true;
     clearFrame();
+    const gameView = installedMidway && Boolean(frameSource);
+    document.body.classList.toggle("midway-game-view", gameView);
+    if (gameView) content.focus({ preventScroll: true });
+    for (const setActive of gameEdges) setActive(gameView);
     if (frameSource) {
       frame.title = game ? game.route.title + " game" : "Midway playable demo";
-      if (game && !approved) reopen(game, current);
+      if (incoming) {
+        const child = frame;
+        // Core can sign in and reload this room after admitting the guest.
+        // Refresh the header without replacing the live frame or its OTP form.
+        child.addEventListener("load", () => {
+          if (current === navigationId && child.contentDocument?.location.pathname === game.url.pathname) {
+            refreshAccess({ room: game }).catch(() => {});
+          }
+        });
+        frame.hidden = false;
+        frame.contentWindow.location.replace(incoming.url.href);
+      } else if (game && !approved) reopen(game, current);
       else showFrame(frameSource);
-      title.focus();
+      if (!gameView) title.focus();
     } else if (showProfile) {
       content.scrollTop = 0;
       document.querySelector("#my-games-title").focus({ preventScroll: true });

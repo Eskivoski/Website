@@ -65,7 +65,7 @@ async function currentMidwaySession(base, viewTag, signal, scenarioId) {
 
 function enableRoomLink(action, target, game, session, render) {
   const { signal, viewTag, expired } = session;
-  const { route, suffix, url } = target;
+  const { route, suffix, url, hash } = target;
   const button = action.querySelector("button");
   const label = action.querySelector(".game-action-label");
   const status = action.querySelector("[role=status]");
@@ -103,7 +103,7 @@ function enableRoomLink(action, target, game, session, render) {
       game.joined = kind === "return";
       render();
       reset();
-      await navigator.clipboard.writeText(`${url.href}#${kind}=${token}`);
+      await navigator.clipboard.writeText(new URL(`/${hash}&${kind}=${token}`, url).href);
       if (!active()) return;
       action.classList.add("copied");
       status.textContent = "Link copied";

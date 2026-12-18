@@ -19,6 +19,7 @@ const pausedRoom = "c".repeat(24);
 const foreign = "https://foreign.invalid";
 const target = suffix => base + suffix + query;
 const bookmark = suffix => "#play=" + encodeURIComponent(target(suffix));
+const shared = (origin, id, kind, token) => origin + "/" + bookmark("partida/" + id) + "&" + kind + "=" + token;
 const types = new Map([
   [".html", "text/html"], [".css", "text/css"], [".js", "text/javascript"],
   [".woff2", "font/woff2"], [".ico", "image/x-icon"], [".png", "image/png"],
@@ -129,7 +130,8 @@ async function serve(t, tls, host, dir, files) {
           ? "Midway room" : null;
       if (name) {
         res.writeHead(200, { "Content-Type": "text/html", "Content-Security-Policy": "frame-ancestors 'self'" });
-        return res.end(`<!doctype html><title>${name}</title><h1>${name}</h1>`);
+        return res.end(`<!doctype html><title>${name}</title><h1>${name}</h1>
+          <output aria-label="Game clock">08:00</output><button type="button">Pause</button>`);
       }
     }
     const file = pathname === "/" ? "index.html" : pathname.slice(1);
@@ -255,8 +257,8 @@ async function checkRoomLinks(page, origin, state, mobile, activate, openGames) 
   const invite = list.getByRole("button", { name: "Copy invitation" });
   const back = list.getByRole("button", { name: "Copy return link" });
   const copied = list.getByText("Link copied", { exact: true });
-  const invitation = origin + target("partida/" + room) + "#invite=" + "1".repeat(64);
-  const returning = origin + target("partida/" + pausedRoom) + "#return=" + "2".repeat(64);
+  const invitation = shared(origin, room, "invite", "1".repeat(64));
+  const returning = shared(origin, pausedRoom, "return", "2".repeat(64));
   const writes = () => page.evaluate(() => window.copies);
   await assertLayout(page);
   assert.ok((await invite.boundingBox()).width >= 44);
@@ -275,7 +277,7 @@ async function checkRoomLinks(page, origin, state, mobile, activate, openGames) 
   await assertLayout(page);
   assert.deepEqual(await writes(), [invitation, invitation, returning]);
   assert.equal(new URL(page.url()).hash, "#my-games");
-  assert.doesNotMatch(await page.content(), /#(?:invite|return)=/);
+  assert.doesNotMatch(await page.content(), /[&#](?:invite|return)=/);
   assert.equal(await page.getByRole("dialog").count(), 0);
 
   await page.evaluate(() => { window.denyCopy = true; });
@@ -296,7 +298,7 @@ async function checkRoomLinks(page, origin, state, mobile, activate, openGames) 
   await copied.waitFor();
   assert.equal(await invite.count(), 0);
   assert.equal(await back.count(), 2);
-  const updated = origin + target("partida/" + room) + "#return=" + "3".repeat(64);
+  const updated = shared(origin, room, "return", "3".repeat(64));
   assert.deepEqual(await writes(), [invitation, invitation, returning, updated]);
   state.linkResponse = null;
 
@@ -356,6 +358,9 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     const activate = locator => mobile ? locator.tap() : locator.press("Enter");
     const toggleMenu = page => mobile && activate(page.getByRole("button", { name: "Menu" }));
     const openGames = async page => {
+      if (await page.locator("#site-header").isHidden()) {
+        await activate(page.getByRole("button", { name: "Website header" }));
+      }
       await toggleMenu(page);
       await activate(link(page, "My Games"));
       const heading = page.getByRole("heading", { name: "My Games" });
@@ -363,6 +368,54 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
       assert.ok(await heading.evaluate(node => document.activeElement === node));
     };
     const frame = page.locator("[data-demo-frame]");
+    const game = page.frameLocator("[data-demo-frame]");
+    const top = page.getByRole("button", { name: "Website header" });
+    const bottom = page.getByRole("button", { name: "Website footer" });
+    const header = page.locator("#site-header");
+    const footer = page.locator("#site-footer");
+    const checkBars = async () => {
+      await header.waitFor({ state: "hidden" });
+      await footer.waitFor({ state: "hidden" });
+      assert.equal(await link(page, "Back to Scenarios").isVisible(), false);
+      const full = await frame.boundingBox();
+      const viewport = page.viewportSize();
+      for (const [button, bar, other, y] of [[top, header, footer, 0],
+        [bottom, footer, header, viewport.height - 1]]) {
+        if (mobile) await button.tap();
+        else await page.mouse.move(10, y);
+        await bar.waitFor();
+        assert.ok(await other.isHidden());
+        assert.equal(await button.getAttribute("aria-expanded"), "true");
+        const area = await frame.boundingBox();
+        assert.ok(area.height < full.height);
+        if (bar === header) assert.ok(area.y > full.y);
+        else assert.equal(area.y, full.y);
+        assert.equal(await game.locator("output").innerText(), "08:00");
+        const pause = await game.getByRole("button", { name: "Pause" }).boundingBox();
+        assert.ok(pause.y >= area.y && pause.y + pause.height <= area.y + area.height);
+        if (mobile) await button.tap();
+        else await page.mouse.move(area.x + 5, area.y + area.height / 2);
+        await bar.waitFor({ state: "hidden" });
+      }
+      if (!mobile) {
+        await page.locator("main").press("Shift+Tab");
+        assert.ok(await top.evaluate(node => node === document.activeElement));
+        await page.keyboard.press("Enter");
+        await header.waitFor();
+        await page.keyboard.press("Tab");
+        assert.ok(await header.locator(":focus").count());
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Enter");
+        await header.waitFor({ state: "hidden" });
+        await bottom.press("Enter");
+        await footer.waitFor();
+        await bottom.press("Enter");
+        await footer.waitFor({ state: "hidden" });
+      }
+      await page.setViewportSize({ width: viewport.width, height: viewport.height - 100 });
+      assert.ok((await frame.boundingBox()).height < full.height);
+      await page.setViewportSize(viewport);
+    };
     const play = page.getByRole("button", { name: "Play: Midway", exact: true });
     const expectFrame = async (suffix, name) => {
       await page.frameLocator("[data-demo-frame]").getByRole("heading", { name }).waitFor();
@@ -382,14 +435,6 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     await activate(play);
     await signIn(page, "host");
     await expectFrame("", "Midway lobby");
-    const title = page.getByRole("heading", { name: "Play", exact: true });
-    assert.ok(await title.evaluate(node => node === document.activeElement));
-    if (!mobile) {
-      await page.keyboard.press("Tab");
-      assert.ok(await link(page, "Back to Scenarios").evaluate(node => node === document.activeElement));
-      await page.keyboard.press("Tab");
-      assert.ok(await frame.evaluate(node => node === document.activeElement));
-    }
     await assertLayout(page);
     await openGames(page);
     await page.getByText("Some games are unavailable.").waitFor();
@@ -398,6 +443,7 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     assert.equal(await hostGame.getAttribute("href"), bookmark("partida/" + room));
     await activate(hostGame);
     await expectFrame("partida/" + room, "Midway room");
+    await checkBars();
     const roomUrl = page.url();
     await checkRoomLinks(page, origin, state, mobile, activate, openGames);
     await page.goto(roomUrl);
@@ -486,6 +532,21 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     assert.equal(await other.getByRole("link", { name: /United States/ }).count(), 0);
     const guestGame = other.getByRole("link", { name: /Midway · Multiplayer · Japan/ });
     assert.equal(await guestGame.getAttribute("href"), bookmark("partida/" + room));
+    await page.bringToFront();
+    const token = "1".repeat(64);
+    for (const kind of ["invite", "return"]) {
+      await page.goto(shared(origin, room, kind, token));
+      await game.getByRole("heading", { name: "Midway room" }).waitFor();
+      assert.equal(page.url(), origin + "/" + bookmark("partida/" + room));
+      assert.equal(await frame.getAttribute("src"), null);
+      assert.ok(await game.locator("body").evaluate((_, fragment) => location.hash === fragment, `#${kind}=${token}`));
+      if (kind === "invite") await checkBars();
+      await openGames(page);
+    }
+    const invalidLink = shared(origin, room, "invite", token) + "&return=" + token;
+    await page.goto(invalidLink);
+    await play.waitFor();
+    assert.ok(await frame.isHidden());
     await navigate(page, "#my-games");
     await activate(page.getByRole("link", { name: /Midway · Multiplayer · Japan/ }));
     await expectFrame("partida/" + room, "Midway room");
@@ -572,7 +633,7 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
   }
 }
 
-test("the selected Midway Website files work unchanged at two HTTPS origins", { timeout: 120000 }, async t => {
+test("the selected Midway Website files work unchanged at two HTTPS origins", async t => {
   const scratch = process.env.L02_SCRATCH;
   assert.ok(scratch && path.isAbsolute(scratch), "Set L02_SCRATCH to an absolute temporary directory");
   const dir = fs.mkdtempSync(path.join(scratch, "website-install-"));
@@ -588,6 +649,8 @@ test("the selected Midway Website files work unchanged at two HTTPS origins", { 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   t.after(() => browser.close());
   for (const [host, mobile] of [["127.0.0.1", false], ["localhost", true]]) {
-    await checkOrigin(t, browser, await serve(t, tls, host, installed, files), mobile);
+    await t.test(mobile ? "Mobile touch" : "Desktop mouse and keyboard", { timeout: 120000 }, async test => {
+      await checkOrigin(test, browser, await serve(test, tls, host, installed, files), mobile);
+    });
   }
 });
