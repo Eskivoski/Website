@@ -212,6 +212,9 @@ function midwayEntry({ game, target }, session) {
     link.setAttribute("aria-label", link.title);
   }
   render();
+  if (session.openGame) {
+    link.addEventListener("click", event => session.openGame(event, game, target, session));
+  }
   const action = row.querySelector(".game-action");
   if (game.role === "host" && multiplayer && open && typeof game.joined === "boolean") {
     action.querySelector("button").setAttribute("aria-describedby", link.id);
@@ -247,6 +250,112 @@ function installedGames(entries, session) {
     groups.push(group);
   }
   return groups.concat(legacy);
+}
+
+function enableSavedRoomSwitch(base, listStatus) {
+  const dialog = document.querySelector("[data-game-switch]");
+  const cancel = dialog.querySelector("[data-switch-cancel]");
+  const confirm = dialog.querySelector("[data-switch-confirm]");
+  const status = dialog.querySelector("[data-switch-status]");
+  let selection;
+  let checking;
+  let saving = false;
+
+  const inGames = ({ signal }) => !signal.aborted && location.hash === "#my-games";
+  const checkSession = session => request(base, "access/view", {
+    viewTag: session.viewTag, signal: session.signal
+  });
+  const description = (title, game) => [
+    title, modes.get(game.mode), sides.get(game.side),
+    Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "",
+    game.id.slice(0, 8)
+  ].filter(Boolean).join(" · ");
+
+  function close() {
+    selection = null;
+    saving = false;
+    if (dialog.open) dialog.close();
+    dialog.querySelector("[data-switch-source]").textContent = "";
+    dialog.querySelector("[data-switch-destination]").textContent = "";
+    status.textContent = "";
+  }
+
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== "#my-games") close();
+  });
+  cancel.addEventListener("click", close);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (!saving) close();
+  });
+  confirm.addEventListener("click", async () => {
+    const current = selection;
+    if (!current || saving || !inGames(current.session)) return;
+    const { game, target, confirmation, session } = current;
+    saving = cancel.disabled = confirm.disabled = true;
+    status.textContent = "Saving your current game…";
+    let retry = true;
+    try {
+      const { switched } = await request(base, "switch-room", {
+        data: { destination: game.id, confirmation }, viewTag: session.viewTag, signal: session.signal
+      });
+      await checkSession(session);
+      if (selection !== current || !inGames(session)) return;
+      if (switched !== game.id) throw new Error("Unexpected saved-room switch response");
+      close();
+      location.hash = target.hash;
+    } catch (error) {
+      if (selection !== current || !inGames(session)) return;
+      if (error.status === 401) return session.expired();
+      retry = ![403, 404, 409].includes(error.status);
+      status.textContent = !retry ? "The current game or your access changed. Cancel and select the game again." :
+        error.status === 503 ? "We couldn’t save your current game. Try again." :
+          "We couldn’t confirm the switch. Try again.";
+    } finally {
+      if (selection === current) {
+        saving = cancel.disabled = false;
+        confirm.disabled = !retry;
+      }
+    }
+  });
+
+  return async (event, game, target, session) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (selection || !inGames(session) || (checking && !checking.signal.aborted)) return;
+    checking = session;
+    listStatus.textContent = "Checking your current game…";
+    try {
+      const result = await request(base, "switch-room", {
+        data: { destination: game.id }, viewTag: session.viewTag, signal: session.signal
+      });
+      await checkSession(session);
+      if (!inGames(session)) return;
+      listStatus.textContent = "";
+      if (result.open === game.id) {
+        location.hash = target.hash;
+        return;
+      }
+      if (result.destination !== game.id || !/^[a-f0-9]{48}$/.test(result.confirmation) ||
+          !/^[a-f0-9]{24}$/.test(result.source?.id) || result.source.id === game.id) {
+        throw new Error("Unexpected saved-room selection");
+      }
+      const current = selection = { game, target, confirmation: result.confirmation, session };
+      session.signal.addEventListener("abort", () => {
+        if (selection === current) close();
+      }, { once: true });
+      dialog.querySelector("[data-switch-source]").textContent = description(target.route.title, result.source);
+      dialog.querySelector("[data-switch-destination]").textContent = description(target.route.title, game);
+      cancel.disabled = confirm.disabled = false;
+      dialog.showModal();
+    } catch (error) {
+      if (!inGames(session)) return;
+      if (error.status === 401) return session.expired();
+      listStatus.textContent = "We couldn’t check whether this game can open. Select it again to retry.";
+    } finally {
+      if (checking === session) checking = null;
+    }
+  };
 }
 
 export function enableEmailForm(form, base, onSignIn, signal) {
@@ -326,6 +435,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
   const profileSignIn = document.querySelector("[data-profile-sign-in]");
   const list = panel?.querySelector("[data-games-list]");
   const status = panel?.querySelector("[data-games-status]");
+  const openGame = installedMidway && list && enableSavedRoomSwitch(base, status);
   const recovery = document.querySelector("[data-games-recovery]");
   const copyKey = installedMidway ? "installedCopy" : publicDemo ? "publicCopy" : "pilotCopy";
   const copySelector = installedMidway ? "[data-installed-copy]" : publicDemo ? "[data-public-copy]" : "[data-pilot-copy]";
@@ -407,6 +517,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
     showError("");
 
     let viewTag;
+    let savedRoomSwitch;
     try {
       const current = await requestAccess(base, { signal, scenarioId: room?.route.id });
       const { access } = current;
@@ -467,6 +578,7 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
           return false;
         }
         showVerifiedAccount(latest);
+        savedRoomSwitch = latest.savedRoomSwitch === true;
       }
       if (room) return { allowed: saved.some(({ target }) => target.hash === room.hash) };
       const localRoutes = new Set(saved.map(({ target }) => target.route).filter(route => route.localOnly));
@@ -485,7 +597,9 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
         clearAccount();
         showError("Your session changed. Sign in again.");
       };
-      const rows = installedMidway ? installedGames(entries, { signal, viewTag, expired, refresh }) :
+      const rows = installedMidway ? installedGames(entries, {
+        signal, viewTag, expired, refresh, openGame: savedRoomSwitch && openGame
+      }) :
         entries.map(({ game, target }) => gameEntry(target, game, modalSignIn));
       list.replaceChildren(...rows);
       status.textContent = entries.length < games.length ? "Some games are unavailable." :
