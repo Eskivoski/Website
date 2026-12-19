@@ -6,8 +6,8 @@
   <meta name="description" content="Explore browser-based historical strategy games from Eskivoski Games.">
   <title>Eskivoski Games | Historical Strategy</title>
   <link rel="icon" href="assets/branding/favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="styles.css?v=midway-bars-1">
-  <script type="module" src="site.js?v=midway-bars-1"></script>
+  <link rel="stylesheet" href="styles.css?v=midway-room-switch-1">
+  <script type="module" src="site.js?v=midway-room-switch-1"></script>
   <script type="module" src="cookie-preferences.js?v=3"></script>
 </head>
 <body>
@@ -226,6 +226,22 @@
       <p data-login-status role="status"></p>
     </form>
     <form method="dialog" class="play-login-close"><button type="submit" class="outline-button" aria-label="Close sign-in">×</button></form>
+  </dialog>
+
+  <dialog class="game-switch" aria-labelledby="game-switch-title" data-game-switch>
+    <h2 id="game-switch-title">Switch games?</h2>
+    <p>Save and pause your current game before opening another. Your opponent will be notified if you are playing multiplayer.</p>
+    <dl>
+      <dt>Save and pause</dt>
+      <dd data-switch-source></dd>
+      <dt>Open</dt>
+      <dd data-switch-destination></dd>
+    </dl>
+    <p data-switch-status role="status"></p>
+    <div class="game-switch-actions">
+      <button type="button" class="outline-button" data-switch-cancel autofocus>Cancel</button>
+      <button type="button" class="button" data-switch-confirm>Save and switch</button>
+    </div>
   </dialog>
 
   <template id="scenario-card">

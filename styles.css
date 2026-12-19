@@ -681,8 +681,14 @@ h2 { font-size: clamp(1.55rem, 3.2vw, 2.5rem); letter-spacing: -.02em; }
   .cookie-actions a { min-width: 0; }
 }
 
-.play-login { position: fixed; inset: 0; width: min(27rem, calc(100% - 2rem)); margin: auto; padding: 2rem; border: 1px solid var(--rule); background: var(--deep-teal); color: var(--ivory); max-height: calc(100dvh - 2rem); overflow: auto; }
-.play-login::backdrop { background: rgb(13 17 20 / .78); }
+.play-login, .game-switch { position: fixed; inset: 0; width: min(27rem, calc(100% - 2rem)); margin: auto; padding: 2rem; border: 1px solid var(--rule); background: var(--deep-teal); color: var(--ivory); max-height: calc(100dvh - 2rem); overflow: auto; }
+.play-login::backdrop, .game-switch::backdrop { background: rgb(13 17 20 / .78); }
+.game-switch { padding: clamp(1rem, 5vw, 2rem); }
+.game-switch dt { font-weight: 700; }
+.game-switch dd { margin: .25rem 0 1rem; overflow-wrap: anywhere; }
+.game-switch-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.game-switch-actions button { min-height: 44px; }
+.game-switch [data-switch-status]:empty { display: none; }
 .play-login .brand { margin: 0 2rem 1.25rem 0; }
 .play-login-emblem { display: block; flex: none; width: clamp(2.5rem, 5.25vw, 3.75rem); height: auto; }
 .play-login h2 { margin: 0 0 .45rem; }
