@@ -1,5 +1,5 @@
 import { scenarios } from "./scenarios.js?v=play-1";
-import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-room-switch-1";
+import { enableEmailForm, enablePilotAccess, matchesInstalledMidway, request, requestAccess } from "./pilot-access.js?v=midway-return-1";
 import { scenarioRoutes, destination, matchesService, canLaunch, historicalAirId } from "./scenario-routes.js?v=historical-pilot-1";
 import * as midwaySettings from "./pilot-settings.js?v=midway-install-1";
 
@@ -165,10 +165,12 @@ const isSubscriptionView = () => location.hash === "#welcome-pack-subscribe";
 const isWelcomePackView = () => location.hash === "#welcome-pack" || isSubscriptionView();
 const demoView = document.querySelector("#midway-demo");
 let onPeerSessionChange;
+let recheckRoomAfterSignOut;
 const { refresh: refreshAccess, notifySignedIn, signOut, clearAccount } = (gameBase && enablePilotAccess(
   gameBase, Boolean(publicBase), () => setMenuOpen(false),
   { modalSignIn: playEnabled, familyPilot: Boolean(localPilotScenario || historicalPilot), installedMidway, routes,
-    onPeerSessionChange: change => onPeerSessionChange?.(change) }
+    onPeerSessionChange: change => onPeerSessionChange?.(change),
+    recheckRoomAfterSignOut: () => recheckRoomAfterSignOut?.() }
 )) || {};
 
 if (demoView) {
@@ -290,6 +292,11 @@ if (demoView) {
   if (playEnabled && installedMidway) {
     recovery.querySelector("[data-retry]").addEventListener("click", showCurrentView);
 
+    recheckRoomAfterSignOut = () => {
+      const game = bookmarkedGame();
+      if (game) return reopen(game, navigationId);
+    };
+
     for (const button of content.querySelectorAll("[data-switch-account]")) {
       button.addEventListener("click", async () => {
         const game = bookmarkedGame();
@@ -298,10 +305,7 @@ if (demoView) {
         clearFrame();
         const signedOut = await signOut();
         if (current !== navigationId) return;
-        if (!signedOut) {
-          if (game) routeStatus.textContent = "We couldn’t sign you out. Try again.";
-          return;
-        }
+        if (!signedOut) return;
         button.focus();
         if (game) signInToReopen(game, current);
         else showSignIn(gameBase, "Sign in with the email you used to play.", openVerifiedProfile);
@@ -311,7 +315,7 @@ if (demoView) {
       clearFrame();
       if (bookmarkedGame()) {
         routeStatus.hidden = recovery.hidden = false;
-        routeStatus.textContent = "Sign in to open this game.";
+        routeStatus.textContent = "Checking access…";
       }
     });
   }
