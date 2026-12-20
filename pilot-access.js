@@ -421,7 +421,8 @@ export function enableEmailForm(form, base, onSignIn, signal) {
 }
 
 export function enablePilotAccess(base, publicDemo, onSignedIn,
-    { modalSignIn = false, familyPilot = false, installedMidway = false, routes, onPeerSessionChange }) {
+    { modalSignIn = false, familyPilot = false, installedMidway = false, routes,
+      onPeerSessionChange, recheckRoomAfterSignOut }) {
   const login = document.querySelectorAll("[data-pilot-login]");
   const account = document.querySelectorAll("[data-pilot-account]");
   const logout = document.querySelector("[data-pilot-logout]");
@@ -662,21 +663,18 @@ export function enablePilotAccess(base, publicDemo, onSignedIn,
       clearAccount();
       return true;
     } catch {
-      clearAccount();
-      showError("We couldn’t sign you out. Try again.");
-      return false;
+      // The response can fail after the server has already ended the session.
     } finally {
       signingOut = false;
       for (const button of buttons) button.disabled = false;
     }
+    await (recheckRoomAfterSignOut?.() ?? refresh());
+    showError("We couldn’t sign you out. Try again.");
+    return false;
   }
 
   logout.addEventListener("click", async () => {
-    if (!await signOut()) {
-      await refresh();
-      showError("We couldn’t sign you out. Try again.");
-      return;
-    }
+    if (!await signOut()) return;
     await refresh();
     if (location.hash === "#my-games" || location.hash.startsWith("#play=")) location.hash = "scenarios-title";
     const email = form?.querySelector("#pilot-email");

@@ -77,8 +77,12 @@ async function serve(t, tls, host, dir, files) {
         "Set-Cookie": `fixture=${session}; Path=${base}; Secure; HttpOnly; SameSite=Strict${attributes}`
       });
       if (operation === "send" && player) return json(res, {});
+      if (operation === "verify" && player && body.token === "123455") return json(res, { error: "expired" }, 400);
       if (operation === "verify" && player && body.token === "123456") return json(res, {}, 200, cookie(player, ""));
-      if (operation === "logout") return json(res, {}, 200, cookie("", "; Max-Age=0"));
+      if (operation === "logout") {
+        return json(res, {}, state.logoutStatus ?? 200,
+          state.logoutStatus && !state.logoutCommitted ? {} : cookie("", "; Max-Age=0"));
+      }
       return json(res, {}, 400);
     }
     if (pathname === base + "api/partidas") {
@@ -147,13 +151,25 @@ async function serve(t, tls, host, dir, files) {
   return { origin: `https://${host}:${server.address().port}`, state };
 }
 
-async function signIn(page, account) {
+async function signIn(page, account, checkRejectedCode) {
   const modal = page.getByRole("dialog", { name: "Sign in" });
   await modal.getByRole("textbox", { name: "Email" }).fill(account + "@example.test");
   await modal.getByRole("button", { name: "Sign In" }).click();
   const code = modal.getByRole("textbox", { name: "One-time code" });
   await code.waitFor();
   assert.ok(await code.evaluate(node => document.activeElement === node));
+  if (checkRejectedCode) {
+    for (const token of ["000000", "123455"]) {
+      await code.fill(token);
+      const [response] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith("/access/email/verify")),
+        modal.getByRole("button", { name: "Verify Code" }).click()
+      ]);
+      assert.equal(response.status(), 400);
+      await modal.getByText("We couldn’t verify the code. Check it or start over.").waitFor();
+      await checkRejectedCode();
+    }
+  }
   await code.fill("123456");
   await modal.getByRole("button", { name: "Verify Code" }).click();
   await modal.waitFor({ state: "hidden" });
@@ -457,6 +473,14 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
       assert.equal(await page.locator("[data-pilot-email]").textContent(), "");
     };
 
+    // A failed logout must revalidate the bookmarked room before restoring it.
+    state.logoutStatus = 503;
+    await activate(top);
+    await toggleMenu(page);
+    await activate(page.getByRole("button", { name: "Sign Out" }));
+    await expectFrame("partida/" + room, "Midway room");
+    assert.equal(page.url(), roomUrl);
+
     // The game client reloads its parent on session loss.
     await context.clearCookies();
     await page.reload();
@@ -470,10 +494,20 @@ async function checkOrigin(t, browser, { origin, state }, mobile) {
     await denied.waitFor();
     assert.equal(state.frames.length, beforeRecovery);
     assert.equal(page.url(), roomUrl);
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === base + "api/access"),
+      activate(change)
+    ]);
+    await denied.waitFor();
+    assert.equal(await frame.getAttribute("src"), null);
+    assert.equal(page.url(), roomUrl);
+    // The response can fail even when the server has already ended the session.
+    state.logoutCommitted = true;
     await activate(change);
     await page.getByRole("dialog", { name: "Sign in" }).waitFor();
     await assertPrivateViewCleared();
-    await signIn(page, "host");
+    state.logoutStatus = null;
+    await signIn(page, "host", assertPrivateViewCleared);
     await expectFrame("partida/" + room, "Midway room");
     assert.equal(page.url(), roomUrl);
     assert.equal(state.frames.length, beforeRecovery + 1);
