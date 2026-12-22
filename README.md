@@ -1,6 +1,8 @@
 # Eskivoski Games Website
 
-Working repository for building the Eskivoski Games website.
+[Master 5.4.1](https://github.com/Eskivoski/Core/tree/main/docs/master) · [Pinned documentation](https://github.com/Eskivoski/Core/tree/master-v5.4.1/docs/master) · [Playtest](https://github.com/Eskivoski/Core/blob/main/docs/master/PLAYTEST.md)
+
+Website owns the browser shell, Play, sign-in and My Games. Core owns the room, seat permissions, orders and simulation. Library supplies the scenario. See the [Edition 1 baseline](https://github.com/Eskivoski/Core/blob/main/docs/master/BASELINE.md).
 
 ## Installable Midway website
 
