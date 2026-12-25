@@ -42,7 +42,7 @@ export function matchesInstalledMidway(access, viewTag) {
 }
 
 // The installed edition may differ from the revision bound to this save.
-function savedEdition(game) {
+export function savedEdition(game) {
   const scenario = game.scenario;
   if (scenario?.id !== "midway-1942") return "";
   if (scenario.version === 4 && scenario.rulesVersion === 3) return "Edition 1";

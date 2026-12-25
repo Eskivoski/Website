@@ -2,6 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { scenarioRoutes, destination, matchesService, canLaunch } from "../scenario-routes.js";
 import { scenarios } from "../scenarios.js";
+import { savedEdition } from "../pilot-access.js";
+
+test("saved labels use both Midway versions without guessing legacy or unrelated games", () => {
+  const label = (version, rulesVersion, id = "midway-1942") =>
+    savedEdition({ scenario: { id, version, rulesVersion } });
+  assert.equal(label(4, 3), "Edition 1");
+  assert.equal(label(5, 4), "Edition 2");
+  assert.equal(label(4, 4), "v4/4");
+  assert.equal(label(5, 3), "v5/3");
+  assert.equal(label(5, 4, "other"), "");
+  assert.equal(label(5, undefined), "");
+  assert.equal(savedEdition({}), "");
+});
 
 const base = new URL("https://games.invalid/test/");
 const alpha = { id: "alpha", title: "Test A", launchBase: "a/" };
