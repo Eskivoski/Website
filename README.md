@@ -1,5 +1,7 @@
 # Eskivoski Games Website
 
+Use [Coordination](https://github.com/Eskivoski/Coordination) to ask questions, report bugs, and track development tasks.
+
 [Master 5.6.2](https://github.com/Eskivoski/Core/tree/main/docs/master) · [Pinned documentation](https://github.com/Eskivoski/Core/tree/master-v5.6.2/docs/master) · [Playtest](https://github.com/Eskivoski/Core/blob/main/docs/master/PLAYTEST.md)
 
 Website owns the browser shell, Play, sign-in and My Games. Core owns the room, seat permissions, orders and simulation. Library supplies the scenario. See the [Edition 1 baseline](https://github.com/Eskivoski/Core/blob/main/docs/master/BASELINE.md).
