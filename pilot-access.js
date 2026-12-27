@@ -41,6 +41,16 @@ export function matchesInstalledMidway(access, viewTag) {
       : access.signedIn === false && typeof access.accountSession === "boolean" && access.modes.length === 0);
 }
 
+// The installed edition may differ from the revision bound to this save.
+function savedEdition(game) {
+  const scenario = game.scenario;
+  if (scenario?.id !== "midway-1942") return "";
+  if (scenario.version === 4 && scenario.rulesVersion === 3) return "Edition 1";
+  if (scenario.version === 5 && scenario.rulesVersion === 4) return "Edition 2";
+  return Number.isInteger(scenario.version) && Number.isInteger(scenario.rulesVersion)
+    ? "v" + scenario.version + "/" + scenario.rulesVersion : "";
+}
+
 function gameEntry(target, game, embeddedGames) {
   const entry = document.createElement("li");
   const link = document.createElement("a");
@@ -52,7 +62,7 @@ function gameEntry(target, game, embeddedGames) {
       ? ["Local circuit", circuitSeats.get(game.side), localPhases.get(game.phase)]
       : [modes.get(game.mode), target.route.id === "midway-1942" ? sides.get(game.side) : game.side,
         phases.get(game.phase)];
-  link.textContent = [target.route.title, ...labels, date].filter(Boolean).join(" · ");
+  link.textContent = [target.route.title, savedEdition(game), ...labels, date].filter(Boolean).join(" · ");
   entry.append(link);
   return entry;
 }
@@ -191,7 +201,7 @@ function midwayEntry({ game, target }, session) {
   link.href = target.hash;
   link.id = "game-" + game.id;
   link.querySelector("h3").textContent = target.route.title;
-  const detail = [modes.get(game.mode), sides.get(game.side)].filter(Boolean).join(" · ");
+  const detail = [savedEdition(game), modes.get(game.mode), sides.get(game.side)].filter(Boolean).join(" · ");
   link.querySelector("span").textContent = detail;
   const time = link.querySelector("time");
   const date = new Date(Number.isFinite(game.updatedAt) ? game.updatedAt : NaN);
@@ -266,7 +276,7 @@ function enableSavedRoomSwitch(base, listStatus) {
     viewTag: session.viewTag, signal: session.signal
   });
   const description = (title, game) => [
-    title, modes.get(game.mode), sides.get(game.side),
+    title, savedEdition(game), modes.get(game.mode), sides.get(game.side),
     Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "",
     game.id.slice(0, 8)
   ].filter(Boolean).join(" · ");
