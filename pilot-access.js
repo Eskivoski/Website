@@ -41,6 +41,14 @@ export function matchesInstalledMidway(access, viewTag) {
       : access.signedIn === false && typeof access.accountSession === "boolean" && access.modes.length === 0);
 }
 
+// Use the saved scenario, including when a different revision now creates rooms.
+export function savedEdition({ scenario } = {}) {
+  if (scenario?.id !== "midway-1942" || scenario.ruleset !== "aeronaval.midway") return "";
+  const { version, rulesVersion } = scenario;
+  if (![version, rulesVersion].every(n => Number.isSafeInteger(n) && n > 0)) return "";
+  return version === 4 && rulesVersion === 3 ? "Edition 1" : "v" + version + "/" + rulesVersion;
+}
+
 function gameEntry(target, game, embeddedGames) {
   const entry = document.createElement("li");
   const link = document.createElement("a");
@@ -52,7 +60,7 @@ function gameEntry(target, game, embeddedGames) {
       ? ["Local circuit", circuitSeats.get(game.side), localPhases.get(game.phase)]
       : [modes.get(game.mode), target.route.id === "midway-1942" ? sides.get(game.side) : game.side,
         phases.get(game.phase)];
-  link.textContent = [target.route.title, ...labels, date].filter(Boolean).join(" · ");
+  link.textContent = [target.route.title, ...labels, savedEdition(game), date].filter(Boolean).join(" · ");
   entry.append(link);
   return entry;
 }
@@ -191,7 +199,7 @@ function midwayEntry({ game, target }, session) {
   link.href = target.hash;
   link.id = "game-" + game.id;
   link.querySelector("h3").textContent = target.route.title;
-  const detail = [modes.get(game.mode), sides.get(game.side)].filter(Boolean).join(" · ");
+  const detail = [modes.get(game.mode), sides.get(game.side), savedEdition(game)].filter(Boolean).join(" · ");
   link.querySelector("span").textContent = detail;
   const time = link.querySelector("time");
   const date = new Date(Number.isFinite(game.updatedAt) ? game.updatedAt : NaN);
@@ -266,7 +274,7 @@ function enableSavedRoomSwitch(base, listStatus) {
     viewTag: session.viewTag, signal: session.signal
   });
   const description = (title, game) => [
-    title, modes.get(game.mode), sides.get(game.side),
+    title, savedEdition(game), modes.get(game.mode), sides.get(game.side),
     Number.isFinite(game.updatedAt) ? new Date(game.updatedAt).toLocaleString(document.documentElement.lang) : "",
     game.id.slice(0, 8)
   ].filter(Boolean).join(" · ");

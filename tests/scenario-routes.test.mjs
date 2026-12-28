@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 import { scenarioRoutes, destination, matchesService, canLaunch } from "../scenario-routes.js";
 import { scenarios } from "../scenarios.js";
 
+import { savedEdition } from "../pilot-access.js";
+
+test("Midway cards and switch descriptions label the saved rules without assigning a draft edition", () => {
+  const label = (version, rulesVersion, extra = {}) => savedEdition({
+    scenario: { id: "midway-1942", ruleset: "aeronaval.midway", version, rulesVersion, ...extra }
+  });
+  assert.equal(label(4, 3), "Edition 1");
+  for (const [v, r] of [[1, 1], [2, 1], [3, 2], [4, 4], [5, 4], [6, 5]]) {
+    assert.equal(label(v, r), "v" + v + "/" + r);
+  }
+  assert.equal(label(4, 3, { id: "another-game" }), "");
+  assert.equal(label(4, 3, { ruleset: "other" }), "");
+  for (const n of [undefined, 0, -1, 1.5, "3"]) assert.equal(label(4, n), "");
+  assert.equal(savedEdition({}), "");
+});
+
 const base = new URL("https://games.invalid/test/");
 const alpha = { id: "alpha", title: "Test A", launchBase: "a/" };
 const beta = { id: "beta", title: "Test B", launchBase: "b/" };
