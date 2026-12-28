@@ -60,7 +60,7 @@ function gameEntry(target, game, embeddedGames) {
       ? ["Local circuit", circuitSeats.get(game.side), localPhases.get(game.phase)]
       : [modes.get(game.mode), target.route.id === "midway-1942" ? sides.get(game.side) : game.side,
         phases.get(game.phase)];
-  link.textContent = [target.route.title, savedEdition(game), ...labels, date].filter(Boolean).join(" · ");
+  link.textContent = [target.route.title, ...labels, savedEdition(game), date].filter(Boolean).join(" · ");
   entry.append(link);
   return entry;
 }
@@ -199,7 +199,7 @@ function midwayEntry({ game, target }, session) {
   link.href = target.hash;
   link.id = "game-" + game.id;
   link.querySelector("h3").textContent = target.route.title;
-  const detail = [savedEdition(game), modes.get(game.mode), sides.get(game.side)].filter(Boolean).join(" · ");
+  const detail = [modes.get(game.mode), sides.get(game.side), savedEdition(game)].filter(Boolean).join(" · ");
   link.querySelector("span").textContent = detail;
   const time = link.querySelector("time");
   const date = new Date(Number.isFinite(game.updatedAt) ? game.updatedAt : NaN);
