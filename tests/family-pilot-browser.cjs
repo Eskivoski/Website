@@ -396,7 +396,7 @@ test("My Games clears pending links and rechecks the historical seat when permis
   const profileFrame = page.frameLocator("[data-demo-frame]");
   const links = page.locator("[data-games-list] a");
   const status = page.locator("[data-games-status]");
-  const midwayText = "Midway · Against the computer · United States · In progress";
+  const midwayText = "Midway · Against the computer · United States · In progress · v1/1";
   const rafText = "Battle of Britain · Local · Royal Air Force · In progress";
   const lwText = "Battle of Britain · Local · Luftwaffe · Finished";
   const britainPlay = page.getByRole("button", { name: "Play: Battle of Britain" });
