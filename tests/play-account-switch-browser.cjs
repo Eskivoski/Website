@@ -147,7 +147,7 @@ async function makeRooms(page, p, mobile) {
       await emailCode(page, "host", mobile);
       await verify(page, mobile);
       await frame(page).locator("#game-mode").selectOption("pvp");
-      await frame(page).locator("#side").selectOption("us");
+      await frame(page).locator("#lobby-side").selectOption("us");
     }
     const base = p.basePath + scenario.prefix;
     const query = "?scenarioId=" + scenario.id;
