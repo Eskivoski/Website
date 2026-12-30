@@ -121,7 +121,7 @@ test("Website Play and My Games use current rooms and permissions from published
         }
         if (scenario.id === midway) {
           await view.locator("#game-mode").selectOption("pvp");
-          await view.locator("#side").selectOption("us");
+          await view.locator("#lobby-side").selectOption("us");
         }
         const { result } = await submit(page, base + "/api/partidas", view.locator(scenario.create), 201);
         assert.equal(result.scenario.id, scenario.id);

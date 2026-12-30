@@ -242,8 +242,14 @@ for (const [layout, viewport] of [["desktop", desktop], ["mobile", mobile]]) {
             await review(before, target, source);
             await responseTo(before, "switch-room", () => activate(before.locator("[data-switch-confirm]")));
             await before.waitForURL(bookmark(source));
-            await frame(before).locator("#game-area").waitFor();
-            assert.equal(await frame(before).locator("#player-side").innerText(), role === "host" ? "United States" : "Japan");
+            const returned = frame(before);
+            await returned.locator("#game-area").waitFor();
+            const expected = role === "host" ? "us" : "jp";
+            const side = returned.locator("#side");
+            await side.waitFor();
+            assert.ok(await side.isDisabled());
+            assert.equal(await side.inputValue(), expected);
+            assert.equal(await side.locator("option:checked").textContent(), sideName[expected]);
           } finally { await browser.close(); }
         });
       } catch (error) {
